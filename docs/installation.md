@@ -87,7 +87,8 @@ is newer than the installed one. Otherwise the installed version is left
 as it is.
 
 OM looks for releases at the `release_url` setting
-(`https://install.oarpy.com/releases/om`). You can point it at a mirror in
+(`https://install.oarpy.com/om`, the address of the installer). You can
+point it at a mirror in
 `/etc/om/om.conf` or `~/.config/om/om.conf`; the signature is still
 required, so a mirror cannot serve anything the maintainers did not sign.
 

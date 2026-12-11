@@ -107,7 +107,13 @@ and refuses to sign when the key is not the private half of
    | `release.conf.sig` | `<release_url>/release.conf.sig` |
    | `install.sh` | `https://install.oarpy.com/om` |
 
-   `<release_url>` is the `release_url` setting in `config/defaults.conf`.
+   `<release_url>` is the `release_url` setting in `config/defaults.conf`:
+   `https://install.oarpy.com/om`. The installer is served at that address
+   itself and the other three files below it, so the server has to answer
+   both `/om` and `/om/release.conf`. Object storage and a routing rule
+   allow that; a plain directory of files does not, because `om` cannot be
+   a file and a directory at once.
+
    Upload the archive before the manifest, so the manifest never names an
    archive that is not there yet. Keep the archives of earlier releases.
 
@@ -131,11 +137,10 @@ How these files are verified on the user's side is described in
 
 ### Not decided yet
 
-- **Hosting.** `https://install.oarpy.com/om` comes from `CLAUDE.md`;
-  `https://install.oarpy.com/releases/om` for the releases is this
-  repository's default and can be changed in `config/defaults.conf` and
-  `bootstrap/install.sh` (a test checks that both agree). Nothing has been
-  uploaded.
+- **Hosting.** Releases and the installer are published at
+  `https://install.oarpy.com/om`. The address is set in
+  `config/defaults.conf` and `bootstrap/install.sh` (a test checks that
+  both agree). Nothing has been uploaded.
 - **License.** The repository has no top-level `LICENSE`. The Oms shell
   and omctl are AGPL-3.0 and a release contains them, with their `LICENSE`
   and `NOTICE` files. `contents.list` already includes a top-level

@@ -75,7 +75,7 @@ Configuration layers are applied in order, and later layers win:
 | `log_file` | absolute path | `${XDG_DATA_HOME}/om/logs/om.log` |
 | `module_paths` | colon-separated directories | `${OM_ROOT}/modules:${XDG_DATA_HOME}/om/modules` |
 | `color` | `auto`, `always`, `never` | `auto` |
-| `release_url` | https URL without a trailing slash | `https://install.oarpy.com/releases/om` |
+| `release_url` | https URL without a trailing slash | `https://install.oarpy.com/om` |
 
 Files are parsed by `om::kv::parse`. They are never sourced or evaluated.
 Unknown keys and invalid values are ignored and logged as warnings. A

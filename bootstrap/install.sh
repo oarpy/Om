@@ -24,7 +24,7 @@
 
 set -Euo pipefail
 
-readonly OM_BOOTSTRAP_URL='https://install.oarpy.com/releases/om'
+readonly OM_BOOTSTRAP_URL='https://install.oarpy.com/om'
 readonly OM_BOOTSTRAP_PUBKEY=''
 readonly OM_BOOTSTRAP_FORMAT=1
 
