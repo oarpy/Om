@@ -35,6 +35,25 @@ omi::validate::password() {
     [[ -n "${1:-}" && "$1" != *$'\n'* ]]
 }
 
+# Disk encryption passphrases: at least 8 characters, single line.
+omi::validate::passphrase() {
+    omi::validate::password "${1:-}" && (( ${#1} >= 8 ))
+}
+
+# Stable disk link as stored in the plan.
+omi::validate::disk_id() {
+    [[ "${1:-}" =~ ^/dev/disk/by-(id|path)/[A-Za-z0-9._:+@-]+$ ]]
+}
+
+# Mode for disk checks: simulation accepts disks that are only "in use".
+omi::validate::disk_mode() {
+    if om::exec::is_dry_run; then
+        printf 'simulate'
+    else
+        printf 'install'
+    fi
+}
+
 omi::validate::keymap() {
     [[ "${1:-}" =~ ^[A-Za-z0-9_.+-]+$ ]] && omi::sources::contains OMI_SRC_KEYMAPS "$1"
 }
@@ -87,6 +106,25 @@ omi::plan::validate() {
         bootloader="$(omi::plan::get bootloader)"
         omi::catalog::distro_allows "$distro" bootloaders "$bootloader" \
             || __pv_errors+=("bootloader: '${bootloader}' is not offered for ${distro}")
+
+        omi::catalog::distro_allows "$distro" filesystems "$(omi::plan::get filesystem)" \
+            || __pv_errors+=("filesystem: '$(omi::plan::get filesystem)' is not offered for ${distro}")
+    fi
+
+    om::validate::bool "$(omi::plan::get encrypt)" \
+        || __pv_errors+=("encrypt: must be true or false")
+
+    local disk dev reason
+    disk="$(omi::plan::get disk)"
+    if ! omi::validate::disk_id "$disk"; then
+        __pv_errors+=("disk: '${disk}' is not a /dev/disk/by-id or by-path link")
+    else
+        (( ${#OMI_DISK_PATHS[@]} > 0 )) || omi::disks::probe || true
+        if ! dev="$(omi::disks::find_by_id "$disk")"; then
+            __pv_errors+=("disk: ${disk} is not present on this system")
+        elif ! reason="$(omi::disks::usable "$dev" "$(omi::validate::disk_mode)")"; then
+            __pv_errors+=("disk: ${disk} cannot be used: ${reason}")
+        fi
     fi
 
     (( ${#__pv_errors[@]} == 0 ))

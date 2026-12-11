@@ -8,9 +8,9 @@
 # Exit codes follow the OM module contract (core/lib/errors.sh).
 # OMI does not depend on any other module.
 #
-# Phase 2.2: the wizard builds and validates an installation plan, shows a
-# summary and can save the plan. Disk setup (2.3) and the installation engine
-# (2.4) are not implemented yet, so nothing is installed.
+# Phase 2.3: the wizard builds and validates an installation plan, including
+# the target disk and storage layout, shows a summary and can save the plan.
+# The installation engine (2.4) is not implemented yet: nothing is installed.
 
 set -Euo pipefail
 
@@ -42,10 +42,16 @@ source "${OMI_DIR}/plan/secrets.sh"
 source "${OMI_DIR}/plan/model.sh"
 # shellcheck source=modules/omi/plan/validate.sh
 source "${OMI_DIR}/plan/validate.sh"
+# shellcheck source=modules/omi/disks/probe.sh
+source "${OMI_DIR}/disks/probe.sh"
+# shellcheck source=modules/omi/disks/layout.sh
+source "${OMI_DIR}/disks/layout.sh"
 # shellcheck source=modules/omi/tui/wizard.sh
 source "${OMI_DIR}/tui/wizard.sh"
 # shellcheck source=modules/omi/tui/summary.sh
 source "${OMI_DIR}/tui/summary.sh"
+# shellcheck source=modules/omi/tui/confirm-erase.sh
+source "${OMI_DIR}/tui/confirm-erase.sh"
 for __omi_step in "${OMI_WIZARD_STEPS[@]}"; do
     # shellcheck source=/dev/null
     source "${OMI_DIR}/tui/steps/${__omi_step}.sh"

@@ -37,7 +37,7 @@ count() {
     # OM: 1 (OMI) -> OMI wizard: q (back), y (leave) -> OM: 2 (OMS) -> OMS: 2 (back) -> OM: 4 (exit)
     run "$OM" <<<$'1\nq\ny\n2\n2\n4'
     [ "$status" -eq 0 ]
-    [ "$(count 'Distribution - step 1 of 8')" -eq 1 ]
+    [ "$(count 'Distribution - step 1 of 10')" -eq 1 ]
     [ "$(count '== OMSHELL ==')" -eq 1 ]
     [ "$(count '== OM ECOSYSTEM ==')" -eq 3 ]
     [[ "$output" == *"2) Back to OM"* ]]

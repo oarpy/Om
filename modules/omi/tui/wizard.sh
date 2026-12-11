@@ -17,7 +17,7 @@
 [[ -n "${__OMI_WIZARD_LOADED:-}" ]] && return 0
 __OMI_WIZARD_LOADED=1
 
-readonly -a OMI_WIZARD_STEPS=(distro keyboard locale timezone hostname user environment bootloader)
+readonly -a OMI_WIZARD_STEPS=(distro keyboard locale timezone hostname user environment bootloader disk storage)
 declare -grA OMI_STEP_TITLES=(
     [distro]="Distribution"
     [keyboard]="Keyboard layout"
@@ -27,6 +27,8 @@ declare -grA OMI_STEP_TITLES=(
     [user]="User account"
     [environment]="Environment"
     [bootloader]="Boot loader"
+    [disk]="Disk"
+    [storage]="Storage"
 )
 
 __omi_wizard_position=""

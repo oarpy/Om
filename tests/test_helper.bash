@@ -24,6 +24,9 @@ om_test_env() {
     export OMI_KEYMAPS_DIR="${OM_FIXTURES}/omi/keymaps"
     export OMI_LOCALES_FILE="${OM_FIXTURES}/omi/SUPPORTED"
     export OMI_ZONE_TAB="${OM_FIXTURES}/omi/zone1970.tab"
+    # OMI disks: a fake lsblk and a fake /dev/disk tree (see fixtures/omi).
+    export OMI_DEV_ROOT="${OM_FIXTURES}/omi/devroot"
+    export PATH="${OM_FIXTURES}/omi/bin:${PATH}"
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
     mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
@@ -79,7 +82,8 @@ om_load_omi() {
     om::ui::init never
     OMI_DIR="${OM_TEST_ROOT}/modules/omi"
     local file
-    for file in config.sh catalog.sh plan/sources.sh plan/secrets.sh plan/model.sh plan/validate.sh; do
+    for file in config.sh catalog.sh plan/sources.sh plan/secrets.sh plan/model.sh plan/validate.sh \
+        disks/probe.sh disks/layout.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"
     done

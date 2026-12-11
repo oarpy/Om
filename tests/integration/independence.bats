@@ -39,9 +39,9 @@ isolated_tree() {
     [ ! -e "${tree}/modules/oms" ]
 
     run "${tree}/modules/omi/main.sh" --export-plan "${BATS_TEST_TMPDIR}/plan.conf" \
-        <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n'
+        <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Distribution - step 1 of 8"* ]]
+    [[ "$output" == *"Distribution - step 1 of 10"* ]]
     [ -f "${BATS_TEST_TMPDIR}/plan.conf" ]
 }
 

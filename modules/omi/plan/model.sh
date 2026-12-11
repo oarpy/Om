@@ -17,6 +17,9 @@
 #   username=alice
 #   environment=minimal
 #   bootloader=systemd-boot
+#   disk=/dev/disk/by-id/ata-...    (stable link; the WHOLE disk is erased)
+#   filesystem=ext4                 (ext4 | btrfs)
+#   encrypt=false                   (true = LUKS2; passphrase never stored)
 #
 # Public API:
 #   omi::plan::reset                        defaults for the default distro
@@ -30,7 +33,8 @@
 __OMI_PLAN_MODEL_LOADED=1
 
 declare -gA OMI_PLAN=()
-readonly -a OMI_PLAN_FIELDS=(distro keymap locale timezone hostname username environment bootloader)
+readonly -a OMI_PLAN_FIELDS=(distro keymap locale timezone hostname username environment bootloader
+    disk filesystem encrypt)
 
 omi::plan::get() {
     printf '%s' "${OMI_PLAN[${1:-}]:-}"
@@ -62,6 +66,11 @@ omi::plan::apply_distro() {
     current="$(omi::plan::get bootloader)"
     if ! omi::catalog::distro_allows "$distro" bootloaders "$current"; then
         omi::plan::set bootloader "$(omi::catalog::distro "$distro" default_bootloader)"
+    fi
+
+    current="$(omi::plan::get filesystem)"
+    if ! omi::catalog::distro_allows "$distro" filesystems "$current"; then
+        omi::plan::set filesystem "$(omi::catalog::distro "$distro" default_filesystem)"
     fi
 }
 

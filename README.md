@@ -7,9 +7,10 @@ Linux-based systems. It coordinates two independent modules:
 - **OMS (OmShell)** — desktop environment and system customization.
 
 > **Status: Phase 2 — OMI in progress.** OM Core is complete. OMI's wizard
-> builds, validates and saves an installation plan; disk setup and the
-> installation itself are next (see [docs/omi.md](docs/omi.md)). OMS is still a
-> placeholder. Nothing changes the system yet.
+> builds, validates and saves an installation plan, including the target disk
+> and storage layout; the installation engine is next (see
+> [docs/omi.md](docs/omi.md)). OMS is still a placeholder. Nothing changes the
+> system yet.
 
 ## Requirements
 

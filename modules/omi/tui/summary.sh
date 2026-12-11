@@ -8,7 +8,7 @@
 [[ -n "${__OMI_SUMMARY_LOADED:-}" ]] && return 0
 __OMI_SUMMARY_LOADED=1
 
-readonly OMI_SUMMARY_INSTALL_HINT="Disk setup and installation arrive in phases 2.3 and 2.4"
+readonly OMI_SUMMARY_INSTALL_HINT="The installation engine arrives in phase 2.4"
 
 # Human-readable value of a plan field.
 omi::summary::value() {
@@ -31,6 +31,26 @@ omi::summary::value() {
                 printf '%s (password set)' "${value:-?}"
             else
                 printf '%s (password not set)' "${value:-?}"
+            fi
+            ;;
+        disk)
+            local dev
+            if dev="$(omi::disks::find_by_id "$value")"; then
+                printf '%s (erased)' "$(omi::disks::label "$dev")"
+            else
+                printf '%s' "${value:-not selected}"
+            fi
+            ;;
+        storage)
+            value="$(omi::plan::get filesystem)"
+            if [[ "$(omi::plan::get encrypt)" == "true" ]]; then
+                if omi::secrets::has luks_passphrase; then
+                    printf '%s, encrypted (LUKS2)' "$value"
+                else
+                    printf '%s, encrypted (passphrase not set)' "$value"
+                fi
+            else
+                printf '%s, not encrypted' "$value"
             fi
             ;;
         *) printf '%s' "$value" ;;
@@ -77,11 +97,6 @@ omi::summary::run() {
             enabled+=(1)
             hints+=("Change the ${OMI_STEP_TITLES[$step],,}")
         done
-        actions+=("none")
-        labels+=("$(printf '%-16s %s' "Disk" "not configured yet")")
-        enabled+=(0)
-        hints+=("disk selection arrives in phase 2.3")
-
         actions+=("save" "install" "exit")
         labels+=("Save plan to a file" "Install" "$exit_label")
         enabled+=(1 0 1)

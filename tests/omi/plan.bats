@@ -33,9 +33,9 @@ setup() {
     local dir="${BATS_TEST_TMPDIR}/omi"
     mkdir -p "${dir}/environments/minimal" "${dir}/distros/bad" "${dir}/distros/good"
     cp "${OMI_DIR}/environments/minimal/environment.conf" "${dir}/environments/minimal/"
-    printf 'id=bad\nname=Bad\ndescription=x\navailable=true\nenvironments=gnome\nbootloaders=grub\ndefault_bootloader=grub\n' \
+    printf 'id=bad\nname=Bad\ndescription=x\navailable=true\nenvironments=gnome\nbootloaders=grub\ndefault_bootloader=grub\nfilesystems=ext4\ndefault_filesystem=ext4\n' \
         >"${dir}/distros/bad/distro.conf"
-    printf 'id=good\nname=Good\ndescription=x\navailable=true\nenvironments=minimal\nbootloaders=grub\ndefault_bootloader=grub\n' \
+    printf 'id=good\nname=Good\ndescription=x\navailable=true\nenvironments=minimal\nbootloaders=grub\ndefault_bootloader=grub\nfilesystems=ext4\ndefault_filesystem=ext4\n' \
         >"${dir}/distros/good/distro.conf"
 
     omi::catalog::load "$dir"
@@ -101,7 +101,10 @@ setup() {
     [ "$(omi::plan::get timezone)" = "UTC" ]
     [ "$(omi::plan::get environment)" = "minimal" ]
     [ "$(omi::plan::get bootloader)" = "systemd-boot" ]
+    [ "$(omi::plan::get filesystem)" = "ext4" ]
+    [ "$(omi::plan::get encrypt)" = "false" ]
     [ -z "$(omi::plan::get username)" ]
+    [ -z "$(omi::plan::get disk)" ]
 }
 
 @test "plan: validation reports every invalid field" {
@@ -114,7 +117,8 @@ setup() {
     [ "$status" -eq 1 ]
 
     omi::plan::validate errors || true
-    [ "${#errors[@]}" -eq 3 ]
+    [ "${#errors[@]}" -eq 4 ]
+    [[ "${errors[*]}" == *"disk: '' is not a /dev/disk/by-id or by-path link"* ]]
     [[ "${errors[*]}" == *"hostname: 'Bad Host'"* ]]
     [[ "${errors[*]}" == *"username: ''"* ]]
     [[ "${errors[*]}" == *"bootloader: 'limine' is not offered for archlinux"* ]]
@@ -136,18 +140,21 @@ setup() {
     omi::plan::reset
     omi::plan::set username alice
     omi::plan::set timezone Asia/Tokyo
+    omi::plan::set disk /dev/disk/by-id/ata-TEST_SSD_500_S1
     omi::secrets::set user_password_hash '$6$salt$hash'
+    omi::secrets::set luks_passphrase 'luks-secret'
 
     omi::plan::save "$file"
 
     [ "$(stat -c %a "$file")" = "600" ]
-    run grep -c 'hash' "$file"
+    run grep -c -e 'hash' -e 'luks-secret' "$file"
     [ "$output" = "0" ]
 
     omi::plan::reset
     omi::plan::load "$file" errors
     [ "$(omi::plan::get username)" = "alice" ]
     [ "$(omi::plan::get timezone)" = "Asia/Tokyo" ]
+    [ "$(omi::plan::get disk)" = "/dev/disk/by-id/ata-TEST_SSD_500_S1" ]
 }
 
 @test "plan: save refuses relative paths" {
@@ -160,10 +167,10 @@ setup() {
     local -a errors=()
 
     sed 's/^plan_version=1$/plan_version=2/' "${OM_FIXTURES}/omi/valid-plan.conf" >"$file"
-    printf 'disk=/dev/sda\n' >>"$file"
+    printf 'swap=yes\n' >>"$file"
     omi::plan::load "$file" errors || true
     [[ "${errors[*]}" == *"plan_version must be 1"* ]]
-    [[ "${errors[*]}" == *"unknown key 'disk'"* ]]
+    [[ "${errors[*]}" == *"unknown key 'swap'"* ]]
 
     sed 's/^timezone=.*/timezone=Mars\/Olympus/' "${OM_FIXTURES}/omi/valid-plan.conf" >"$file"
     run omi::plan::load "$file" errors

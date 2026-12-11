@@ -5,6 +5,22 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added — OMI 0.3.0, disks (phase 2.3)
+
+- Disk detection with `lsblk -P`, parsed without eval. Each disk is identified
+  by a stable `/dev/disk/by-id` link (by-path fallback), never by kernel name.
+- Eligibility rules: zram, read-only, small (< 20 GiB) and unidentifiable
+  disks are never offered. Disks in use (anything mounted, open
+  LUKS/LVM/RAID, the installation medium) are refused in installation mode
+  and marked "simulation only" in simulation mode.
+- Wizard steps **Disk** and **Storage** (ext4 or btrfs, optional LUKS2 with a
+  passphrase of 8+ characters kept in memory only); the plan gains `disk`,
+  `filesystem` and `encrypt`, validated against the disks present.
+- Whole-disk layout description (1 GiB ESP at `/boot` + root, btrfs
+  subvolumes) and `omi::confirm::erase`, a typed `ERASE <disk>` confirmation
+  that re-checks the disk. It is wired to Install in phase 2.4.
+- Test doubles: a fake `lsblk` and `/dev/disk` tree covering every rule.
+
 ## [0.3.0] — OMI wizard and plan (phase 2.2)
 
 ### Added

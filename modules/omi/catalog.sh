@@ -7,7 +7,8 @@
 # with om::kv::parse. Invalid entries are skipped and recorded.
 #
 # distro.conf:      id name description available [unavailable_reason]
-#                   environments bootloaders default_bootloader (when available)
+#                   environments bootloaders default_bootloader
+#                   filesystems default_filesystem          (when available)
 # environment.conf: id name description order
 #
 # Public API:
@@ -27,6 +28,7 @@ declare -gA OMI_ENVS=()
 declare -ga OMI_CATALOG_ERRORS=()
 
 readonly OMI_BOOTLOADERS_SUPPORTED="systemd-boot grub"
+readonly OMI_FILESYSTEMS_SUPPORTED="ext4 btrfs"
 
 omi::catalog::distro() {
     printf '%s' "${OMI_DISTROS["${1:-}:${2:-}"]:-}"
@@ -116,9 +118,19 @@ omi::catalog::_load_distro() {
         done
         [[ " ${items[*]} " == *" ${entry[default_bootloader]:-} "* ]] \
             || { omi::catalog::_error "$conf" "default_bootloader must be one of the bootloaders"; return 1; }
+
+        omi::catalog::split "${entry[filesystems]:-}" items
+        (( ${#items[@]} > 0 )) || { omi::catalog::_error "$conf" "no filesystems"; return 1; }
+        for item in "${items[@]}"; do
+            [[ " ${OMI_FILESYSTEMS_SUPPORTED} " == *" ${item} "* ]] \
+                || { omi::catalog::_error "$conf" "unsupported filesystem '${item}'"; return 1; }
+        done
+        [[ " ${items[*]} " == *" ${entry[default_filesystem]:-} "* ]] \
+            || { omi::catalog::_error "$conf" "default_filesystem must be one of the filesystems"; return 1; }
     fi
 
-    for field in id name description available unavailable_reason environments bootloaders default_bootloader; do
+    for field in id name description available unavailable_reason environments bootloaders \
+        default_bootloader filesystems default_filesystem; do
         OMI_DISTROS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMI_DISTRO_IDS+=("$id")

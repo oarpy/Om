@@ -23,12 +23,17 @@ declare -grA OMI_DEFAULTS=(
     [hostname]="om"
     [username]=""
     [environment]="minimal"
+    [disk]=""
+    [encrypt]="false"
 )
 
 # Read-only data sources.
 OMI_KEYMAPS_DIR="${OMI_KEYMAPS_DIR:-/usr/share/kbd/keymaps}"
 OMI_LOCALES_FILE="${OMI_LOCALES_FILE:-/usr/share/i18n/SUPPORTED}"
 OMI_ZONE_TAB="${OMI_ZONE_TAB:-/usr/share/zoneinfo/zone1970.tab}"
+
+# Smallest disk OMI accepts as installation target (20 GiB).
+OMI_MIN_DISK_BYTES="${OMI_MIN_DISK_BYTES:-21474836480}"
 
 # Where "Save plan" proposes to write by default.
 omi::config::default_plan_path() {

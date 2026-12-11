@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double for lsblk: prints the fixture disk table, ignoring arguments.
+# OMI_TEST_LSBLK selects another table.
+cat -- "${OMI_TEST_LSBLK:-$(dirname -- "$(readlink -f -- "$0")")/../lsblk.txt}"
