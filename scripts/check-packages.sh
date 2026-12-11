@@ -4,8 +4,12 @@
 # Packages listed only by distributions with their own repositories
 # (distro.conf: pacstrap_keyring=host, e.g. CachyOS) cannot be checked here
 # and are reported as UNCHECKED without failing.
-# Requires: Bash >= 4.4, pacman with synced databases (read-only queries).
-# Usage: scripts/check-packages.sh
+# Requires: Bash >= 4.4, pacman with synced databases (read-only queries);
+#           curl and jq for --online.
+# Usage: scripts/check-packages.sh [--online]
+#   --online   for packages the local databases do not know (stale sync, or
+#              a mirror that lags behind), ask archlinux.org's package search.
+#              Only the package name is sent.
 #
 # Sources: modules/omi/distros/*/packages/*.list, the values of
 # modules/omi/distros/*/packages/extras.conf,
@@ -13,6 +17,16 @@
 # modules/oms/environments/*/packages/*.list.
 
 set -Euo pipefail
+
+online=0
+case "${1:-}" in
+    "") ;;
+    --online) online=1 ;;
+    *)
+        printf 'Usage: %s [--online]\n' "$(basename -- "$0")" >&2
+        exit 2
+        ;;
+esac
 
 root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)" || exit 1
 omi="${root}/modules/omi"
@@ -76,6 +90,18 @@ for extras in "${omi}"/distros/*/packages/extras.conf; do
     done <"$extras"
 done
 
+# Prints the official repository of a package according to archlinux.org.
+online_repo() {
+    curl -fsS --max-time 15 --get --data-urlencode "name=$1" \
+        'https://archlinux.org/packages/search/json/' 2>/dev/null \
+        | jq -r '[.results[] | select(.repo == "core" or .repo == "extra" or .repo == "multilib")][0].repo // empty' 2>/dev/null
+}
+
+if (( online )) && ! { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; }; then
+    printf 'check-packages: --online needs curl and jq\n' >&2
+    exit 2
+fi
+
 failed=0
 for name in "${packages[@]}"; do
     # A package may be offered by several repositories (e.g. a local repo
@@ -87,6 +113,10 @@ for name in "${packages[@]}"; do
             core | extra | multilib) official="$repo" ;;
         esac
     done
+    if [[ -z "$official" && "$online" == "1" && "${official_required[$name]}" == "1" ]]; then
+        official="$(online_repo "$name")"
+        [[ -z "$official" ]] || official+=" (archlinux.org; not in the local databases)"
+    fi
     if [[ -n "$official" ]]; then
         printf 'ok       %-24s %s\n' "$name" "$official"
     elif [[ "${official_required[$name]}" == "0" ]]; then

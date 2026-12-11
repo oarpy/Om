@@ -24,5 +24,5 @@ oms::config::backups_dir() {
 
 # Directories scanned for components, in priority order.
 oms::config::component_paths() {
-    printf '%s' "${OMS_COMPONENT_PATHS:-${OMS_DIR}/environments}"
+    printf '%s' "${OMS_COMPONENT_PATHS:-${OMS_DIR}/environments:${OMS_DIR}/packages}"
 }

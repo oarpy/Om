@@ -87,7 +87,7 @@ setup() {
     [ "$status" -eq 0 ]
     [ ! -e "${XDG_CONFIG_HOME}/demo" ]
     # Only read-only queries (pacman -T) may have run.
-    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
     [ "$output" = "0" ]
 }
 
@@ -98,7 +98,7 @@ setup() {
     [[ "$output" == *"[dry-run] sudo pacman -S --needed -- demo-wm demo-portal demo-extra"* ]]
     [[ "$output" == *"Simulation: nothing was changed."* ]]
     [ ! -e "${XDG_CONFIG_HOME}/demo" ]
-    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
     [ "$output" = "0" ]
 }
 
@@ -117,8 +117,8 @@ setup() {
 
 @test "oms: an applied component offers nothing to apply" {
     export OM_TEST_INSTALLED="demo-tool-pkg"
-    # 3 Components -> 1 Demo Tool -> 1 Apply (disabled) -> 3 Back -> 2 Back -> 4 Exit
-    run "$OMS" <<<$'3\n1\n1\n3\n2\n4\n'
+    # 3 Components -> 1 Demo Tool -> 1 Apply (disabled) -> 3 Back -> 5 Back -> 4 Exit
+    run "$OMS" <<<$'3\n1\n1\n3\n5\n4\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) Apply [unavailable: already up to date]"* ]]
     [[ "$output" == *"Up to date"* ]]
@@ -151,4 +151,38 @@ setup() {
     OM_LIB_DIR="$fake" run "$copy/main.sh" --version
     [ "$status" -eq 3 ]
     [[ "$output" == *"too old"* ]]
+}
+
+@test "oms: details list included components and notes; applying shows the next steps" {
+    # 3 Components -> 2 Demo Suite -> 2 Details -> 1 Apply -> optional? n -> apply? y
+    # -> 3 Back -> 5 Back -> 4 Exit
+    run "$OMS" <<<$'3\n2\n2\n1\nn\ny\n3\n5\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Includes: Demo Tool"* ]]
+    [[ "$output" == *"Notes:"* ]]
+    [[ "$output" == *"[Demo Suite applied]"* ]]
+    [[ "$output" == *"Next steps:"* ]]
+    [[ "$output" == *"Start it with: demo-suite"* ]]
+    grep -qx 'sudo pacman -S --needed -- demo-tool-pkg demo-suite-pkg' "$OM_TEST_PACMAN_LOG"
+}
+
+@test "oms: components with unmet requirements are disabled with the reason" {
+    run "$OMS" <<<$'3\n3\n5\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"3) Needs Missing [unavailable: requires unknown component 'ghost']"* ]]
+    [[ "$output" == *"4) Needs Announced [unavailable: requires announced, which is not available]"* ]]
+}
+
+@test "oms: packages your repositories do not offer are reported, not installed" {
+    export OM_TEST_REPO="demo-tool-pkg"
+    # 3 Components -> 2 Demo Suite -> 1 Apply -> (error) -> 3 Back -> 5 Back -> 4 Exit
+    run "$OMS" <<<$'3\n2\n1\n3\n5\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Your repositories do not offer: demo-suite-pkg"* ]]
+    [[ "$output" == *"sudo pacman -Syu"* ]]
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
+    [ "$output" = "0" ]
+
+    run "$OMS" status
+    [[ "$output" == *"demo-suite"*"(not in your repositories: demo-suite-pkg)"* ]]
 }

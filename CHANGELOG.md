@@ -5,6 +5,24 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added — OMS 0.3.0, stock environments (phase 4.1)
+
+- **Umbriel** is defined as an environment (the compositor by noctalia-dev,
+  in `[extra]`), with `kitty` and the Noctalia shell that its default
+  configuration expects.
+- **Niri** and **Hyprland** get the programs their default configuration
+  runs (terminal, launcher, bar, lock screen, portals), with suggested extras
+  as optional packages.
+- **Desktop base**: a shared component with audio, media-key helpers, polkit
+  and fonts, required by the three environments.
+- Components can require other components; they are inspected and applied
+  together. Unknown or unavailable requirements disable the component.
+- Required packages missing from the sync databases are detected before
+  installing, with a clear message; optional ones are skipped.
+- Per-component notes (`notes.txt`), shown in the details and after applying.
+- `check-packages --online` asks archlinux.org about packages the local
+  databases do not know; OMS package lists are now checked too.
+
 ## [0.5.1] — OMS Core (phase 3)
 
 ### Added

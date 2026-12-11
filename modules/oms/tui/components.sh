@@ -18,19 +18,32 @@ oms::tui::state_text() {
     esac
 }
 
-# oms::tui::detail_lines <array_var> — describes the last inspection.
+# oms::tui::detail_lines <array_var> <id> — describes the last inspection
+# of <id>.
 oms::tui::detail_lines() {
     local -n __dl_out="$1"
+    local __dl_id="$2" __dl_member __dl_names=""
+    local -a __dl_members=()
     local -i required=${#OMS_INSPECT_REQUIRED[@]} optional=${#OMS_INSPECT_OPTIONAL[@]}
     local -i files=${#OMS_INSPECT_FILES[@]} pending
 
     __dl_out=()
+    oms::component::closure "$__dl_id" __dl_members
+    for __dl_member in "${__dl_members[@]}"; do
+        [[ "$__dl_member" == "$__dl_id" ]] && continue
+        __dl_names+="${__dl_names:+, }$(oms::registry::get "$__dl_member" name)"
+    done
+    [[ -z "$__dl_names" ]] || __dl_out+=("Includes: ${__dl_names}")
     if (( required == 0 )); then
         __dl_out+=("Required packages: none")
     elif (( ${#OMS_INSPECT_REQUIRED_MISSING[@]} == 0 )); then
         __dl_out+=("Required packages: all ${required} installed")
     else
         __dl_out+=("Required packages: missing ${OMS_INSPECT_REQUIRED_MISSING[*]}")
+    fi
+    if (( ${#OMS_INSPECT_UNAVAILABLE[@]} > 0 )); then
+        __dl_out+=("Not in your repositories: ${OMS_INSPECT_UNAVAILABLE[*]}"
+            "  Update the system (sudo pacman -Syu); a mirror may also lag behind.")
     fi
     if (( optional > 0 )); then
         if (( ${#OMS_INSPECT_OPTIONAL_MISSING[@]} == 0 )); then
@@ -40,7 +53,7 @@ oms::tui::detail_lines() {
         fi
     fi
     if (( files == 0 )); then
-        __dl_out+=("Configuration: this component ships no files yet")
+        __dl_out+=("Configuration: none; the programs keep their own defaults")
     else
         pending=$(( ${#OMS_INSPECT_FILES_CREATE[@]} + ${#OMS_INSPECT_FILES_UPDATE[@]} ))
         __dl_out+=("Configuration: ${files} files, $(( files - pending )) up to date")
@@ -54,10 +67,17 @@ oms::tui::detail_lines() {
 
 oms::tui::apply() {
     local id="$1" name with_optional=0 rc
-    local -a lines=()
+    local -a lines=() notes=()
 
     name="$(oms::registry::get "$id" name)"
     oms::component::inspect "$id" || return 1
+
+    if (( ${#OMS_INSPECT_UNAVAILABLE[@]} > 0 )); then
+        om::ui::error "${name}" \
+            "Your repositories do not offer: ${OMS_INSPECT_UNAVAILABLE[*]}" "" \
+            "Update the system (sudo pacman -Syu) and try again. A mirror may also lag behind the official repositories."
+        return 1
+    fi
 
     if (( ${#OMS_INSPECT_OPTIONAL_MISSING[@]} > 0 )); then
         if om::ui::confirm "${name}: optional packages" \
@@ -67,7 +87,7 @@ oms::tui::apply() {
         om::ui::input_closed && return 1
     fi
 
-    oms::tui::detail_lines lines
+    oms::tui::detail_lines lines "$id"
     if ! om::ui::confirm "Apply ${name}" "${lines[@]}" "" \
         "Packages are installed with sudo pacman; it will ask for your password."; then
         return 1
@@ -86,6 +106,8 @@ oms::tui::apply() {
     lines=("${OMS_APPLY_LOG[@]}")
     [[ -n "$OMS_APPLY_BACKUPS" ]] && lines+=("" "Replaced files were backed up in:" "$OMS_APPLY_BACKUPS")
     om::exec::is_dry_run && lines+=("" "Simulation: nothing was changed.")
+    oms::component::notes "$id" notes
+    (( ${#notes[@]} == 0 )) || lines+=("" "Next steps:" "${notes[@]}")
     om::ui::message "${name} applied" "${lines[@]}"
 }
 
@@ -103,7 +125,7 @@ oms::tui::select_environment() {
 # shellcheck disable=SC2034
 oms::tui::component() {
     local id="$1" name type choice
-    local -a actions=() labels=() enabled=() hints=() lines=()
+    local -a actions=() labels=() enabled=() hints=() lines=() notes=()
 
     name="$(oms::registry::get "$id" name)"
     type="$(oms::registry::get "$id" type)"
@@ -138,7 +160,9 @@ oms::tui::component() {
             apply) oms::tui::apply "$id" || true ;;
             select) oms::tui::select_environment "$id" ;;
             details)
-                oms::tui::detail_lines lines
+                oms::tui::detail_lines lines "$id"
+                oms::component::notes "$id" notes
+                (( ${#notes[@]} == 0 )) || lines+=("" "Notes:" "${notes[@]}")
                 om::ui::message "${name}" "$(oms::registry::get "$id" description)" "" "${lines[@]}"
                 ;;
             *) return 0 ;;

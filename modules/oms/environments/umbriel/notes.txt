@@ -1,0 +1,4 @@
+Start it from your display manager (Umbriel) or from a TTY with: start-umbriel
+Mod+Return opens kitty. Mod alone toggles the Noctalia launcher.
+Umbriel does not start Noctalia by itself. Copy /usr/share/umbriel/config.toml to ~/.config/umbriel/config.toml and set, under [general]: autostart = ["noctalia"]
+OMS does not write Umbriel's configuration yet.

@@ -31,7 +31,7 @@ om_test_env() {
     export OMI_LIVE_PACMAN_CONF="${OM_FIXTURES}/omi/pacman.conf"
     # Fake pacman and sudo for every test: no test can reach the real ones.
     export PATH="${OM_FIXTURES}/omi/bin:${OM_FIXTURES}/core/bin:${PATH}"
-    export OM_TEST_INSTALLED="" OM_TEST_REPO=""
+    export OM_TEST_INSTALLED="" OM_TEST_REPO="*"
     unset OM_TEST_PACMAN_LOG
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE

@@ -1,5 +1,6 @@
-# Hyprland: packages OMS requires for this environment.
-# Phase 3 declares only the compositor and its portal; the full desktop
-# (bar, launcher, themes, configuration) is defined in phase 4.
+# Hyprland with what its default configuration expects: a terminal (kitty is
+# its first choice, SUPER+Q) and hyprlauncher (SUPER+R).
 hyprland
 xdg-desktop-portal-hyprland
+kitty
+hyprlauncher

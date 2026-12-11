@@ -8,6 +8,7 @@
 #   <id>/packages/required.list   packages the component needs
 #   <id>/packages/optional.list   packages offered but not required
 #   <id>/config/...               files deployed under ~/.config/
+#   <id>/notes.txt                what the user should know after applying
 #
 # component.conf:
 #   id name description   required; id must equal the directory name
@@ -16,6 +17,9 @@
 #   available             true | false, with unavailable_reason when false
 #   session               (environments) XDG_CURRENT_DESKTOP names, comma list
 #   detect_package        (environments) package that means "installed"
+#   requires              other components applied together with this one
+#                         (comma list); a component whose requirements are
+#                         missing or unavailable becomes unavailable itself
 #
 # Public API:
 #   oms::registry::load
@@ -83,10 +87,39 @@ oms::registry::_load_one() {
         return 1
     fi
 
-    for field in id name description type order available unavailable_reason session detect_package; do
+    for field in id name description type order available unavailable_reason session detect_package requires; do
         OMS_COMPONENTS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMS_COMPONENTS["${id}:dir"]="$dir"
+}
+
+# A component needs every component it requires to exist and be available.
+# Repeats until stable, so chains of requirements are resolved.
+oms::registry::_check_requirements() {
+    local id required changed=1
+    local -a names=()
+
+    while (( changed )); do
+        changed=0
+        for id in "${OMS_COMPONENT_IDS[@]}"; do
+            [[ "${OMS_COMPONENTS["${id}:available"]}" == "true" ]] || continue
+            IFS=', ' read -r -a names <<<"${OMS_COMPONENTS["${id}:requires"]}"
+            for required in "${names[@]}"; do
+                [[ -n "$required" ]] || continue
+                if ! oms::registry::has "$required"; then
+                    OMS_COMPONENTS["${id}:unavailable_reason"]="requires unknown component '${required}'"
+                elif [[ "${OMS_COMPONENTS["${required}:available"]}" != "true" ]]; then
+                    OMS_COMPONENTS["${id}:unavailable_reason"]="requires ${required}, which is not available"
+                else
+                    continue
+                fi
+                OMS_COMPONENTS["${id}:available"]="false"
+                om::log::warn "components: ${id}: ${OMS_COMPONENTS["${id}:unavailable_reason"]}"
+                changed=1
+                break
+            done
+        done
+    done
 }
 
 oms::registry::load() {
@@ -115,5 +148,6 @@ oms::registry::load() {
     for line in "${ordered[@]}"; do
         OMS_COMPONENT_IDS+=("${line#* }")
     done
+    oms::registry::_check_requirements
     om::log::debug "components: ${#OMS_COMPONENT_IDS[@]} found, ${#OMS_COMPONENT_ERRORS[@]} invalid"
 }

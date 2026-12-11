@@ -1,4 +1,10 @@
-# Niri: packages OMS requires for this environment.
-# Phase 3 declares only the compositor; the full desktop (bar, launcher,
-# themes, configuration) is defined in phase 4.
+# Niri with what its default configuration expects: waybar (started at
+# login), alacritty (Mod+T), fuzzel (Mod+D) and swaylock (Super+Alt+L).
 niri
+alacritty
+fuzzel
+waybar
+swaylock
+# Portals: gtk as the general backend, gnome for screencasting.
+xdg-desktop-portal-gtk
+xdg-desktop-portal-gnome

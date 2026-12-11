@@ -106,7 +106,7 @@ oms::init() {
 }
 
 oms::cmd_status() {
-    local id
+    local id state
     local -a lines=()
 
     oms::status::lines lines
@@ -114,7 +114,10 @@ oms::cmd_status() {
     printf '\n%-12s %-12s %-10s %s\n' "COMPONENT" "TYPE" "AVAILABLE" "STATE"
     for id in "${OMS_COMPONENT_IDS[@]}"; do
         if [[ "$(oms::registry::get "$id" available)" == "true" ]] && oms::component::inspect "$id"; then
-            printf '%-12s %-12s %-10s %s\n' "$id" "$(oms::registry::get "$id" type)" "yes" "$(oms::tui::state_text)"
+            state="$(oms::tui::state_text)"
+            (( ${#OMS_INSPECT_UNAVAILABLE[@]} == 0 )) \
+                || state+=" (not in your repositories: ${OMS_INSPECT_UNAVAILABLE[*]})"
+            printf '%-12s %-12s %-10s %s\n' "$id" "$(oms::registry::get "$id" type)" "yes" "$state"
         else
             printf '%-12s %-12s %-10s %s\n' "$id" "$(oms::registry::get "$id" type)" "no" \
                 "$(oms::registry::get "$id" unavailable_reason)"

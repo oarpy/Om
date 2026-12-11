@@ -51,7 +51,7 @@ setup() {
 # --- registry ----------------------------------------------------------------
 
 @test "registry: valid components are loaded in order; invalid ones are reported" {
-    [ "${OMS_COMPONENT_IDS[*]}" = "demo-env announced demo-tool" ]
+    [ "${OMS_COMPONENT_IDS[*]}" = "demo-env announced demo-tool demo-suite needs-missing needs-announced" ]
     [ "$(oms::registry::get demo-env name)" = "Demo Environment" ]
     [ "$(oms::registry::get demo-env dir)" = "${OM_FIXTURES}/oms/components/demo-env" ]
     [ "${#OMS_COMPONENT_ERRORS[@]}" -eq 2 ]
@@ -64,15 +64,40 @@ setup() {
     oms::registry::ids environment ids
     [ "${ids[*]}" = "demo-env announced" ]
     oms::registry::ids component ids
-    [ "${ids[*]}" = "demo-tool" ]
+    [ "${ids[*]}" = "demo-tool demo-suite needs-missing needs-announced" ]
 }
 
-@test "registry: the real environments are declared" {
-    OMS_COMPONENT_PATHS="${OMS_DIR}/environments" oms::registry::load
-    [ "${OMS_COMPONENT_IDS[*]}" = "umbriel niri hyprland" ]
+@test "registry: requirements that are unknown or unavailable disable the component" {
+    [ "$(oms::registry::get demo-suite available)" = "true" ]
+    [ "$(oms::registry::get needs-missing available)" = "false" ]
+    [ "$(oms::registry::get needs-missing unavailable_reason)" = "requires unknown component 'ghost'" ]
+    [ "$(oms::registry::get needs-announced unavailable_reason)" = "requires announced, which is not available" ]
+}
+
+@test "registry: the real environments and shared sets are declared and valid" {
+    local id
+    local -a list=()
+    unset OMS_COMPONENT_PATHS
+    oms::registry::load
+
+    [ "${OMS_COMPONENT_IDS[*]}" = "umbriel niri hyprland desktop-base" ]
     [ "${#OMS_COMPONENT_ERRORS[@]}" -eq 0 ]
-    [ "$(oms::registry::get umbriel available)" = "false" ]
-    [ "$(oms::registry::get hyprland detect_package)" = "hyprland" ]
+    for id in umbriel niri hyprland; do
+        [ "$(oms::registry::get "$id" available)" = "true" ]
+        [ "$(oms::registry::get "$id" requires)" = "desktop-base" ]
+        [ "$(oms::registry::get "$id" detect_package)" = "$id" ]
+        [ -s "$(oms::registry::get "$id" dir)/notes.txt" ]
+    done
+    [ "$(oms::registry::get umbriel session)" = "Umbriel" ]
+
+    oms::component::inspect umbriel
+    [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" pipewire "*" umbriel kitty noctalia "* ]]
+    oms::component::inspect niri
+    [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" niri alacritty fuzzel waybar swaylock "* ]]
+    [[ " ${OMS_INSPECT_OPTIONAL[*]} " == *" noctalia "* ]]
+    oms::component::inspect hyprland
+    [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" hyprland xdg-desktop-portal-hyprland kitty hyprlauncher "* ]]
+    [ "${#OMS_INSPECT_FILES[@]}" -eq 0 ]
 }
 
 # --- detection ---------------------------------------------------------------
@@ -175,7 +200,7 @@ setup() {
 
     oms::component::apply demo-env 0
 
-    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
     [ "$output" = "0" ]
     [[ "${OMS_APPLY_LOG[*]}" == *"Packages: nothing to install"* ]]
     [[ "${OMS_APPLY_LOG[*]}" == *"Configuration: already up to date"* ]]
@@ -187,7 +212,7 @@ setup() {
     run oms::component::apply demo-env 0
     [ "$status" -eq 0 ]
     [ ! -e "${CONFIG}/demo" ]
-    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
     [ "$output" = "0" ]
 }
 
@@ -205,4 +230,65 @@ setup() {
     oms::component::apply demo-tool 0
     grep -qx 'sudo pacman -S --needed -- demo-tool-pkg' "$OM_TEST_PACMAN_LOG"
     [[ "${OMS_APPLY_LOG[*]}" == *"this component ships no files"* ]]
+}
+
+# --- requirements, availability and notes -------------------------------------
+
+@test "closure: requirements come first, once, and cycles end" {
+    local -a members=()
+    oms::component::closure demo-suite members
+    [ "${members[*]}" = "demo-tool demo-suite" ]
+
+    OMS_COMPONENTS["demo-tool:requires"]="demo-suite"
+    oms::component::closure demo-suite members
+    [ "${members[*]}" = "demo-tool demo-suite" ]
+}
+
+@test "inspect: packages and files of required components are merged without duplicates" {
+    oms::component::inspect demo-suite
+
+    [ "${OMS_INSPECT_REQUIRED[*]}" = "demo-tool-pkg demo-suite-pkg" ]
+    [ "${OMS_INSPECT_OPTIONAL[*]}" = "demo-suite-extra" ]
+    [ "${OMS_INSPECT_FILES[*]}" = "suite/suite.conf" ]
+    [ "$OMS_INSPECT_STATE" = "absent" ]
+}
+
+@test "apply: a component is applied together with what it requires" {
+    oms::component::apply demo-suite 0
+
+    grep -qx 'sudo pacman -S --needed -- demo-tool-pkg demo-suite-pkg' "$OM_TEST_PACMAN_LOG"
+    [ "$(cat "${CONFIG}/suite/suite.conf")" = "suite=1" ]
+}
+
+@test "apply: required packages missing from the repositories stop everything" {
+    export OM_TEST_REPO="demo-tool-pkg"
+
+    oms::component::inspect demo-suite
+    [ "${OMS_INSPECT_UNAVAILABLE[*]}" = "demo-suite-pkg" ]
+
+    run oms::component::apply demo-suite 0
+    [ "$status" -eq 1 ]
+    oms::component::apply demo-suite 0 || true
+    [[ "${OMS_APPLY_LOG[*]}" == *"Your repositories do not offer: demo-suite-pkg"* ]]
+    run grep -c 'pacman -S --needed' "$OM_TEST_PACMAN_LOG"
+    [ "$output" = "0" ]
+    [ ! -e "${CONFIG}/suite" ]
+}
+
+@test "apply: optional packages missing from the repositories are skipped" {
+    export OM_TEST_REPO="demo-tool-pkg demo-suite-pkg"
+
+    oms::component::apply demo-suite 1
+
+    grep -qx 'sudo pacman -S --needed -- demo-tool-pkg demo-suite-pkg' "$OM_TEST_PACMAN_LOG"
+    [[ "${OMS_APPLY_LOG[*]}" == *"Optional packages skipped (not in your repositories): demo-suite-extra"* ]]
+}
+
+@test "notes: read from the component, empty when there are none" {
+    local -a notes=()
+    oms::component::notes demo-suite notes
+    [ "${notes[0]}" = "Start it with: demo-suite" ]
+    [ "${#notes[@]}" -eq 2 ]
+    oms::component::notes demo-tool notes
+    [ "${#notes[@]}" -eq 0 ]
 }

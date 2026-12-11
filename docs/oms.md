@@ -5,11 +5,11 @@ pacman-based system. It is an independent module: it needs only OM's shared
 layer (`core/lib` + `core/tui`), never OMI, and it does not assume the system
 was installed with OMI.
 
-> **Status: phase 3 (OMS Core).** The foundation works: system detection,
-> user settings, the component registry, package management and
-> configuration deployment. The environments are only **declared**: Hyprland
-> and Niri install just their compositor, and Umbriel is not defined yet.
-> Their full package sets, configuration and visual identity are phase 4.
+> **Status: phase 4.1 (stock environments).** Umbriel, Niri and Hyprland can
+> be installed with the programs their default configuration expects. OMS
+> writes **no configuration** for them yet and there is **no visual identity**
+> yet: both need decisions that are still open; see
+> [Open decisions](#open-decisions).
 
 ## Usage
 
@@ -53,7 +53,8 @@ directory with data only:
 ├── component.conf           metadata
 ├── packages/required.list   packages the component needs
 ├── packages/optional.list   packages offered but not required
-└── config/                  files deployed under ~/.config/
+├── config/                  files deployed under ~/.config/
+└── notes.txt                what to know after applying (shown by OMS)
 ```
 
 `component.conf` fields:
@@ -66,9 +67,16 @@ directory with data only:
 | `available` | `true` or `false`, with `unavailable_reason` when false |
 | `session` | (environments) `XDG_CURRENT_DESKTOP` names, comma-separated |
 | `detect_package` | (environments) the package that means "installed" |
+| `requires` | other components applied together with this one, comma-separated |
 
-Components are discovered in `modules/oms/environments/`. Invalid ones are
-skipped and listed by `status`.
+Components are discovered in `modules/oms/environments/` and
+`modules/oms/packages/` (shared package sets). Invalid ones are skipped and
+listed by `status`.
+
+**Requirements.** A component is inspected and applied together with the
+components it requires: package lists and files are merged, requirements
+first, without duplicates. A component whose requirement is unknown or
+unavailable becomes unavailable itself and shows why.
 
 ### State
 
@@ -90,6 +98,12 @@ Optional packages never change the state.
 
 1. installs only the missing packages (`pacman --needed`)
 2. deploys only the files that differ, with mode 0644
+3. shows the component's notes as next steps
+
+If a **required** package is not in your sync databases (the system needs an
+update, or the mirror lags behind the official repositories), OMS says which
+one and installs nothing. Optional packages in that situation are skipped
+and reported.
 
 A file that already exists and differs is first copied to
 `~/.local/share/om/oms/backups/<timestamp>/<original path>`.
@@ -99,14 +113,54 @@ fails or is cancelled, no file is written.
 
 ### Environments
 
-| Environment | State in phase 3 |
-|---|---|
-| Hyprland | available; requires `hyprland` and `xdg-desktop-portal-hyprland` |
-| Niri | available; requires `niri` |
-| Umbriel | listed, not available: its composition is not specified yet |
+Each environment installs its compositor plus the programs its **packaged
+default configuration** runs, so the stock session works: a terminal, a
+launcher and the media keys. The package names come from each project's
+default configuration and from the Arch package pages.
 
-**Manage with OMS** stores the chosen environment in the settings. It
-changes nothing else yet; phase 4 uses it.
+| Environment | Required | Optional |
+|---|---|---|
+| Umbriel | `umbriel`, `kitty`, `noctalia` | `upower`, `power-profiles-daemon` |
+| Niri | `niri`, `alacritty`, `fuzzel`, `waybar`, `swaylock`, `xdg-desktop-portal-gtk`, `xdg-desktop-portal-gnome` | `mako`, `swaybg`, `xwayland-satellite`, `noctalia` |
+| Hyprland | `hyprland`, `xdg-desktop-portal-hyprland`, `kitty`, `hyprlauncher` | `dolphin`, `hyprshutdown`, `waybar`, `hyprpaper`, `noctalia` |
+
+All three require **Desktop base**: PipeWire (`pipewire`, `pipewire-pulse`,
+`pipewire-alsa`, `wireplumber`), `playerctl`, `brightnessctl`, `polkit`,
+Noto fonts and `xdg-user-dirs`.
+
+| Environment | Session name | Start from a TTY |
+|---|---|---|
+| Umbriel | `Umbriel` | `start-umbriel` |
+| Niri | `niri` | `niri-session` |
+| Hyprland | `Hyprland` | `start-hyprland` |
+
+Notes per environment:
+
+- **Umbriel** ([noctalia-dev/umbriel](https://github.com/noctalia-dev/umbriel),
+  in `[extra]` since 1.0.0). Its default key bindings use the Noctalia shell
+  for the launcher and the volume, media and brightness keys, but Umbriel
+  does not start Noctalia by itself. The notes explain the one line to add.
+- **Niri** starts `waybar` at login by default.
+- **Hyprland** starts no bar by default.
+
+OMS installs no display manager.
+
+**Manage with OMS** stores the chosen environment in the settings. Nothing
+uses it yet.
+
+## Open decisions
+
+The rest of phase 4 needs decisions that this project has not made:
+
+1. **Desktop shell and visual identity.** Not chosen yet.
+   [Noctalia](https://docs.noctalia.dev/noctalia/v5.7.0/) is packaged in
+   `[extra]`, documents Umbriel, Niri and Hyprland, and is what Umbriel's
+   defaults expect.
+2. **Compositor configuration.** OMS can deploy configuration files, but the
+   project has not defined what they should contain, and each file must be
+   validated with its compositor (`umbriel config validate`, `niri validate`,
+   Hyprland's config check), which needs the compositors installed.
+3. **Themes, wallpapers, fonts, icons and applications** are not specified.
 
 ## Settings
 
@@ -149,6 +203,7 @@ The tests put fake `pacman` and `sudo` commands first in `PATH`
 - No removal: OMS does not uninstall packages or delete deployed files.
 - Backups are kept but there is no restore screen yet (`om::fs::restore`
   exists in the shared layer).
+- No display manager is installed or configured.
 - On a system managed by another tool (for example Omarchy), deploying
-  configuration in phase 4 could replace that tool's files. Backups are
-  kept, but OMS does not warn about it yet.
+  configuration could replace that tool's files. Backups are kept, but OMS
+  does not warn about it yet. No environment ships configuration today.

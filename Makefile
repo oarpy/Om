@@ -8,7 +8,8 @@ help:
 	@echo "make lint   - bash -n + shellcheck"
 	@echo "make test   - run the bats suites"
 	@echo "make check  - lint + test"
-	@echo "make check-packages - verify OMI packages exist in the Arch repos (needs pacman)"
+	@echo "make check-packages - verify OMI and OMS packages exist in the Arch repos (needs pacman;"
+	@echo "                      scripts/check-packages.sh --online also asks archlinux.org)"
 
 run:
 	@./om

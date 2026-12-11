@@ -1,0 +1,14 @@
+# Shared by every OMS environment.
+# Audio (wpctl comes with wireplumber)
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+# Media and brightness keys used by the compositors' default key bindings
+playerctl
+brightnessctl
+# Authentication dialogs, fonts and user folders
+polkit
+noto-fonts
+noto-fonts-emoji
+xdg-user-dirs

@@ -6,16 +6,18 @@ Linux-based systems. It coordinates two independent modules:
 - **OMI (OmInstaller)** — operating system installation.
 - **OMS (OmShell)** — desktop environment and system customization.
 
-> **Status: Phase 3 — OMS Core.**
+> **Status: Phase 4 — desktop environments in progress.**
 >
 > - **OM Core** is complete.
 > - **OMI** has a wizard, an installation plan and an installation engine for
 >   Arch Linux and CachyOS (Minimal, KDE Plasma or Sway), tested in
 >   simulation. Real installations are experimental (not yet validated in a
 >   VM) and require `--experimental-install`; see [docs/omi.md](docs/omi.md).
-> - **OMS** has its foundation: detection, settings, components, package
->   management and configuration deployment. The environments themselves
->   arrive in phase 4; see [docs/oms.md](docs/oms.md).
+> - **OMS** has its foundation (detection, settings, components, package
+>   management, configuration deployment) and installs Umbriel, Niri or
+>   Hyprland with the programs their default configuration expects. It
+>   writes no compositor configuration and has no visual identity yet; see
+>   [docs/oms.md](docs/oms.md).
 
 ## Requirements
 

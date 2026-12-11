@@ -1,0 +1,7 @@
+# Umbriel with what its packaged default configuration expects
+# (/usr/share/umbriel/config.toml): kitty as terminal, and the Noctalia shell
+# for the launcher and the volume, media and brightness keys.
+# xdg-desktop-portal-umbriel is a dependency of umbriel.
+umbriel
+kitty
+noctalia

@@ -1,0 +1,4 @@
+Start it from your display manager (Hyprland) or from a TTY with: start-hyprland
+SUPER+Q opens the terminal, SUPER+R opens hyprlauncher, SUPER+M exits.
+Hyprland starts no bar by default. To start one, add it to ~/.config/hypr/hyprland.lua; for Noctalia: hl.on("hyprland.start", function() hl.exec_cmd("noctalia") end)
+OMS does not write Hyprland's configuration yet.

@@ -1,0 +1,3 @@
+# Optional integrations of the Noctalia shell.
+upower                 # battery and power devices
+power-profiles-daemon  # power profiles
