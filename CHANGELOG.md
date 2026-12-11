@@ -41,8 +41,8 @@ All notable changes to OM are documented here. Versions follow
 
 ### Not done
 
-- The project has no release key yet, so nothing can be published or
-  updated: see `docs/development.md`.
+- No release has been published yet: `install.oarpy.com` is not serving
+  them. See `docs/development.md`.
 - Nothing was installed on a real system or downloaded from the release
   URL; the tests use a staging root and a local stand-in for the network.
 
