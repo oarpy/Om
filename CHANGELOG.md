@@ -5,6 +5,34 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.3.0] — OMI wizard and plan (phase 2.2)
+
+### Added
+
+- OMI 0.2.0 has a wizard with eight steps (distribution, keyboard layout,
+  language, time zone, host name, user account, environment, boot loader)
+  and a summary where any step can be edited.
+- The installation plan is a `key=value` file with validation, atomic
+  private saving and `--plan` / `--export-plan`. It never contains passwords.
+- The user password is hashed immediately (SHA-512 crypt) and kept in memory
+  only.
+- Simulation mode is used unless OMI runs as root on the live ISO; OMI shows
+  why it is simulating.
+- The distribution catalog lists Arch Linux (available), CachyOS and Omarchy
+  (announced). Environment profiles: minimal, desktop (KDE Plasma) and tiling
+  (Sway).
+- Core: `om::ui::read_line` and `om::ui::input_closed` handle end of input
+  consistently, so flows cannot loop on a closed stdin.
+- Core: `om::ui::select` accepts a current value, which is preselected and
+  kept on empty input.
+- `docs/omi.md`.
+
+### Changed
+
+- OMI requires OM 0.3.0 and `openssl`.
+- Tests read versions from `VERSION` and the module manifests instead of
+  hard-coding them.
+
 ## [0.2.0] — Shared layer for OMI (phase 2.1)
 
 ### Added

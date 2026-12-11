@@ -200,6 +200,9 @@ works on the Arch live ISO.
   traps.
 - **Plain mode** is used for pipes, tests, or `OM_UI_PLAIN=1`. It shows a
   numbered menu, reads one line per choice, and treats end of input as "back".
+- **End of input is sticky.** Once stdin is closed, `om::ui::input_closed`
+  returns true. Flows that ask "are you sure?" after a cancel must check it,
+  so they never loop on a closed stdin.
 - Box-drawing glyphs fall back to ASCII on non-UTF-8 locales, and colors follow
   `NO_COLOR`.
 

@@ -21,6 +21,7 @@ om::nav::read_key() {
     local __rk_key="" __rk_rest=""
 
     if ! IFS= read -rsn1 __rk_key; then
+        om::ui::mark_input_closed
         __rk_out="eof"
         return 1
     fi
@@ -53,6 +54,7 @@ om::nav::read_text_key() {
     local __rt_key="" __rt_rest="" __rt_tail=""
 
     if ! IFS= read -rsn1 __rt_key; then
+        om::ui::mark_input_closed
         __rt_out="eof"
         return 1
     fi
@@ -178,7 +180,7 @@ om::nav::_menu_plain() {
 
     while true; do
         printf 'Choice [1-%d, q to go back]: ' "$count"
-        if ! IFS= read -r answer; then
+        if ! om::ui::read_line answer; then
             printf '\n'
             return 1
         fi

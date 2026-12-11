@@ -91,13 +91,7 @@ om::ui::read_value() {
             printf '%s: ' "${__rv_prompt[__rv_last]}"
         fi
 
-        if [[ "$__rv_hidden" == "1" && -t 0 ]]; then
-            IFS= read -rs __rv_line || { printf '\n'; return 1; }
-            printf '\n'
-        else
-            IFS= read -r __rv_line || { printf '\n'; return 1; }
-        fi
-        __rv_line="${__rv_line%$'\r'}"
+        om::ui::read_line __rv_line "$__rv_hidden" || { printf '\n'; return 1; }
         [[ -z "$__rv_line" ]] && __rv_line="$__rv_default"
 
         if om::ui::_is_valid "$__rv_line" "$__rv_validator" "$__rv_allow_empty"; then

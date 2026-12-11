@@ -73,3 +73,12 @@ select_zone() {
     [[ "$output" == *"█"*"░"*" 6/12"* ]]
     [[ "$output" == *"Installing packages"* ]]
 }
+
+@test "select: [current] is kept on empty answer (plain) and preselected (interactive)" {
+    run om_shared "${ZONES}; om::ui::select z T S zones Asia/Tokyo && printf '\nRESULT=%s\n' \"\$z\"" <<<''
+    [[ "$output" == *"empty to keep Asia/Tokyo"* ]]
+    [[ "$output" == *"RESULT=Asia/Tokyo"* ]]
+
+    OM_TEST_INTERACTIVE=1 run om_shared "${ZONES}; om::ui::select z T S zones Asia/Tokyo && printf '\nRESULT=%s\n' \"\$z\"" < <(printf '\r')
+    [[ "$output" == *"RESULT=Asia/Tokyo"* ]]
+}

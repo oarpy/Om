@@ -20,6 +20,10 @@ om_test_env() {
     export OM_LIVE_ISO_MARKER="${BATS_TEST_TMPDIR}/no-archiso"
     export OM_COLOR="never"
     export OM_UI_PLAIN=1
+    # OMI data sources (small, deterministic fixtures).
+    export OMI_KEYMAPS_DIR="${OM_FIXTURES}/omi/keymaps"
+    export OMI_LOCALES_FILE="${OM_FIXTURES}/omi/SUPPORTED"
+    export OMI_ZONE_TAB="${OM_FIXTURES}/omi/zone1970.tab"
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
     mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
@@ -30,7 +34,7 @@ om_load_core() {
     export OM_ROOT="$OM_TEST_ROOT"
     # shellcheck source=core/main.sh
     source "${OM_ROOT}/core/main.sh"
-    OM_VERSION="0.1.0"
+    OM_VERSION="$(cat "${OM_ROOT}/VERSION")"
 }
 
 # Loads core, configuration and environment, scanning only the fixtures.
@@ -40,6 +44,11 @@ om_load_core_with_fixtures() {
     om::config::load
     om::ui::init never
     om::env::detect
+}
+
+# Prints a module's version from its manifest.
+om_module_version() {
+    sed -n 's/^version=//p' "${OM_TEST_ROOT}/modules/$1/module.conf"
 }
 
 om_user_config() {
@@ -62,4 +71,18 @@ om_shared() {
     local prelude='set -Euo pipefail; source "$OM_ROOT/core/lib/shared.sh"; om::ui::init never'
     prelude+='; if [[ "${OM_TEST_INTERACTIVE:-0}" == "1" ]]; then OM_UI_INTERACTIVE=1; fi'
     env LANG=C.UTF-8 COLUMNS=80 LINES=24 OM_ROOT="$OM_TEST_ROOT" "$BASH" -c "${prelude}; $1"
+}
+
+# Loads OMI's internal libraries (not its entry point) into the test shell.
+om_load_omi() {
+    om_load_core
+    om::ui::init never
+    OMI_DIR="${OM_TEST_ROOT}/modules/omi"
+    local file
+    for file in config.sh catalog.sh plan/sources.sh plan/secrets.sh plan/model.sh plan/validate.sh; do
+        # shellcheck source=/dev/null
+        source "${OMI_DIR}/${file}"
+    done
+    omi::catalog::load "$OMI_DIR"
+    omi::sources::load
 }

@@ -119,3 +119,19 @@ setup() {
     run om_shared 'om::ui::confirm_typed "Erase" "ERASE disk"' </dev/null
     [ "$status" -eq 1 ]
 }
+
+# --- end of input ------------------------------------------------------------
+
+@test "read_line: accepts a last line without newline, then reports end of input" {
+    run om_shared 'om::ui::read_line a; printf "A=%s\n" "$a"; om::ui::input_closed && echo CLOSED
+                   if ! om::ui::read_line b; then echo "EOF"; fi' < <(printf 'last')
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"A=last"* ]]
+    [[ "$output" == *"CLOSED"* ]]
+    [[ "$output" == *"EOF"* ]]
+}
+
+@test "input_closed: stays false while input is available" {
+    run om_shared 'om::ui::read_line a; om::ui::input_closed || echo OPEN' <<<$'one\ntwo'
+    [[ "$output" == *"OPEN"* ]]
+}

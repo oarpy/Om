@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# modules/omi/tui/summary.sh — review the plan, edit any step, save it.
+# Requires: Bash >= 4.4, OM shared layer, OMI plan files, tui/wizard.sh.
+#
+# Public API:
+#   omi::summary::run    loops until the user leaves; returns 0
+
+[[ -n "${__OMI_SUMMARY_LOADED:-}" ]] && return 0
+__OMI_SUMMARY_LOADED=1
+
+readonly OMI_SUMMARY_INSTALL_HINT="Disk setup and installation arrive in phases 2.3 and 2.4"
+
+# Human-readable value of a plan field.
+omi::summary::value() {
+    local field="$1" value
+    [[ "$field" == "keyboard" ]] && field="keymap"
+    value="$(omi::plan::get "$field")"
+
+    case "$field" in
+        distro) omi::catalog::distro "$value" name ;;
+        environment)
+            if [[ -z "$value" ]]; then
+                printf 'Defined by %s' "$(omi::catalog::distro "$(omi::plan::get distro)" name)"
+            else
+                omi::catalog::env "$value" name
+            fi
+            ;;
+        user)
+            value="$(omi::plan::get username)"
+            if omi::secrets::has user_password_hash; then
+                printf '%s (password set)' "${value:-?}"
+            else
+                printf '%s (password not set)' "${value:-?}"
+            fi
+            ;;
+        *) printf '%s' "$value" ;;
+    esac
+}
+
+omi::summary::valid_plan_path() {
+    [[ "${1:-}" == /* && "$1" != */ && "$1" =~ ^[A-Za-z0-9._/@+-]+$ ]]
+}
+
+omi::summary::save() {
+    local path=""
+
+    om::ui::input path "Save plan" "File (absolute path)" "$(omi::config::default_plan_path)" \
+        omi::summary::valid_plan_path "Enter an absolute file path (letters, digits, . _ - / @ +)" \
+        || return 0
+
+    if omi::plan::save "$path"; then
+        om::ui::message "Save plan" "Plan saved to ${path}" \
+            "It contains no passwords; you will be asked for them when installing."
+    else
+        om::ui::error "Save plan" "The plan could not be saved to ${path}." "See the log for details."
+    fi
+}
+
+# labels/enabled/hints are passed by name to om::nav::menu (namerefs).
+# shellcheck disable=SC2034
+omi::summary::run() {
+    local step choice exit_label="Exit"
+    local -a actions=() labels=() enabled=() hints=()
+    local -i index
+
+    [[ "${OM_LAUNCHED_BY:-}" == "om" ]] && exit_label="Exit (back to OM)"
+
+    while true; do
+        actions=()
+        labels=()
+        enabled=()
+        hints=()
+
+        for step in "${OMI_WIZARD_STEPS[@]}"; do
+            actions+=("edit:${step}")
+            labels+=("$(printf '%-16s %s' "${OMI_STEP_TITLES[$step]}" "$(omi::summary::value "$step")")")
+            enabled+=(1)
+            hints+=("Change the ${OMI_STEP_TITLES[$step],,}")
+        done
+        actions+=("none")
+        labels+=("$(printf '%-16s %s' "Disk" "not configured yet")")
+        enabled+=(0)
+        hints+=("disk selection arrives in phase 2.3")
+
+        actions+=("save" "install" "exit")
+        labels+=("Save plan to a file" "Install" "$exit_label")
+        enabled+=(1 0 1)
+        hints+=("Write the plan (without passwords) to reuse it with --plan" \
+            "$OMI_SUMMARY_INSTALL_HINT" "Leave the installer")
+
+        if ! om::nav::menu choice "Installation summary" "$(omi::wizard::subtitle)" labels enabled hints; then
+            if omi::wizard::confirm_exit; then
+                return 0
+            fi
+            continue
+        fi
+
+        index=$choice
+        case "${actions[index]}" in
+            edit:*) omi::wizard::edit "${actions[index]#edit:}" ;;
+            save) omi::summary::save ;;
+            exit)
+                if omi::wizard::confirm_exit; then
+                    return 0
+                fi
+                ;;
+            *) ;;
+        esac
+    done
+}

@@ -29,8 +29,8 @@ setup() {
 @test "cli: list shows OMI and OMS as available" {
     run "$OM" list
     [ "$status" -eq 0 ]
-    [[ "${lines[1]}" =~ ^omi\ +OmInstaller\ +0\.1\.0\ +available ]]
-    [[ "${lines[2]}" =~ ^oms\ +OmShell\ +0\.1\.0\ +available ]]
+    [[ "${lines[1]}" =~ ^omi\ +OmInstaller\ +$(om_module_version omi)\ +available ]]
+    [[ "${lines[2]}" =~ ^oms\ +OmShell\ +$(om_module_version oms)\ +available ]]
 }
 
 @test "cli: list reports invalid manifests from extra module paths" {
@@ -48,7 +48,7 @@ setup() {
 @test "cli: run launches a module directly and propagates its exit code" {
     run "$OM" run omi --version
     [ "$status" -eq 0 ]
-    [ "$output" = "omi 0.1.0" ]
+    [ "$output" = "omi $(om_module_version omi)" ]
 
     OM_MODULE_PATHS="${OM_FIXTURES}/modules" run "$OM" run failing
     [ "$status" -eq 1 ]

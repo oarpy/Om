@@ -6,16 +6,18 @@ Linux-based systems. It coordinates two independent modules:
 - **OMI (OmInstaller)** — operating system installation.
 - **OMS (OmShell)** — desktop environment and system customization.
 
-> **Status: Phase 1 — OM Core.** The executable, TUI, module registry,
-> dispatcher, configuration and logging work. OMI and OMS are placeholders
-> that validate the module architecture and make no changes to the system.
+> **Status: Phase 2 — OMI in progress.** OM Core is complete. OMI's wizard
+> builds, validates and saves an installation plan; disk setup and the
+> installation itself are next (see [docs/omi.md](docs/omi.md)). OMS is still a
+> placeholder. Nothing changes the system yet.
 
 ## Requirements
 
 - Bash 4.4 or newer
 - GNU coreutils (`readlink -f`, `stty`)
 
-For development you also need `shellcheck` and `bats` (`sudo pacman -S shellcheck bats`).
+OMI also needs `openssl`. For development you also need `shellcheck` and `bats`
+(`sudo pacman -S shellcheck bats`).
 
 ## Usage
 
@@ -76,4 +78,5 @@ docs/                 documentation
 ```
 
 Read [docs/architecture.md](docs/architecture.md) for the design, the module
-manifest and the Core ↔ module contract.
+manifest and the Core ↔ module contract, and [docs/omi.md](docs/omi.md) for the
+installer.

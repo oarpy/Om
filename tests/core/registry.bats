@@ -43,7 +43,7 @@ invalid_reason_for() {
 
 @test "registry: incompatible modules record the reason" {
     [ "$(om::registry::get future-api reason)" = "requires module API v99 (this OM provides v1)" ]
-    [ "$(om::registry::get newer-om reason)" = "requires OM 99.0.0 or newer (installed: 0.1.0)" ]
+    [ "$(om::registry::get newer-om reason)" = "requires OM 99.0.0 or newer (installed: ${OM_VERSION})" ]
     [ "$(om::registry::get missing-cmd reason)" = "missing required command: om-fixture-command-that-does-not-exist" ]
 }
 

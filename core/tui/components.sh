@@ -9,6 +9,8 @@
 # Public API:
 #   om::ui::init [color_mode]        detect mode, colors and charset
 #   om::ui::is_interactive
+#   om::ui::read_line <var> [hidden]  one line of input; 1 at end of input
+#   om::ui::input_closed             true once stdin reached end of input
 #   om::ui::screen_enter / screen_leave / restore
 #   om::ui::size <rows_var> <cols_var>
 #   om::ui::menu_frame ...           full-screen menu (see navigation.sh)
@@ -23,6 +25,7 @@ __OM_TUI_COMPONENTS_LOADED=1
 
 OM_UI_INTERACTIVE=0
 OM_UI_SCREEN_ACTIVE=0
+__om_ui_input_closed=0
 
 # Box-drawing glyphs; replaced by ASCII when the locale is not UTF-8.
 OM_G_TL="+" OM_G_TR="+" OM_G_BL="+" OM_G_BR="+" OM_G_H="-" OM_G_V="|"
@@ -50,6 +53,41 @@ om::ui::init() {
 
 om::ui::is_interactive() {
     [[ "$OM_UI_INTERACTIVE" == "1" ]]
+}
+
+# End of input (stdin closed) is sticky: once reached, every later read fails.
+# Flows that ask "are you sure?" after a cancel must check it to avoid loops.
+om::ui::input_closed() {
+    [[ "$__om_ui_input_closed" == "1" ]]
+}
+
+om::ui::mark_input_closed() {
+    __om_ui_input_closed=1
+}
+
+# om::ui::read_line <var> [hidden:0|1]
+#   Reads one line (a final line without newline is accepted). Returns 1 and
+#   marks the input as closed when nothing more can be read.
+om::ui::read_line() {
+    local -n __rl_out="$1"
+    local __rl_line="" __rl_rc=0
+
+    if [[ "${2:-0}" == "1" && -t 0 ]]; then
+        IFS= read -rs __rl_line || __rl_rc=$?
+        printf '\n'
+    else
+        IFS= read -r __rl_line || __rl_rc=$?
+    fi
+
+    if (( __rl_rc != 0 )); then
+        om::ui::mark_input_closed
+        if [[ -z "$__rl_line" ]]; then
+            __rl_out=""
+            return 1
+        fi
+    fi
+    __rl_out="${__rl_line%$'\r'}"
+    return 0
 }
 
 # Alternate screen + hidden cursor. Safe to call repeatedly.

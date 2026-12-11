@@ -38,9 +38,11 @@ isolated_tree() {
     tree="$(isolated_tree omi)"
     [ ! -e "${tree}/modules/oms" ]
 
-    run "${tree}/modules/omi/main.sh" <<<'2'
+    run "${tree}/modules/omi/main.sh" --export-plan "${BATS_TEST_TMPDIR}/plan.conf" \
+        <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n'
     [ "$status" -eq 0 ]
-    [[ "$output" == *"== OMINSTALLER =="* ]]
+    [[ "$output" == *"Distribution - step 1 of 8"* ]]
+    [ -f "${BATS_TEST_TMPDIR}/plan.conf" ]
 }
 
 @test "independence: OMS runs with only the shared layer and itself" {

@@ -70,7 +70,7 @@ om::ui::confirm() {
         printf '  %s\n' "$line"
     done
     printf 'Continue? [y/N]: '
-    if ! IFS= read -r answer; then
+    if ! om::ui::read_line answer; then
         printf '\n'
         return 1
     fi
