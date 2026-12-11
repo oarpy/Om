@@ -21,6 +21,8 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/kvfile.sh      safe key=value parser (never sources files)
  ├── core/lib/system.sh      read-only host detection (os-release, root, live ISO, UEFI, CPU, route)
  ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
+ ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
+ ├── core/lib/filesystem.sh  idempotent file deployment with backups
  └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
 
 modules/omi  ──┐
@@ -160,7 +162,9 @@ Modules may rely on these functions; they are part of module API v1.
 | Logging | `om::log::{init,set_level,set_tag,debug,info,warn,error}` |
 | Errors | `OM_EXIT_*`, `om::error::{print,die,describe}` |
 | Validation | `om::validate::{module_id,semver,bool,positive_int,relative_path,command_exists,version_ge,...}` |
-| Data files | `om::kv::parse`, `om::kv::trim` |
+| Data files | `om::kv::parse`, `om::kv::write`, `om::kv::trim` |
+| Packages | `om::pkg::{backend,valid_name,is_installed,missing,available,install,aur_helper}` |
+| Files | `om::fs::{same,deploy,restore}` |
 | Host detection | `om::sys::{read_os_release,is_root,is_live_iso,is_uefi,cpu_vendor,has_default_route}` |
 | Commands | `om::exec::{run,set_dry_run,is_dry_run}` |
 | TUI | `om::ui::{init,message,error,confirm,confirm_typed,input,password,select,progress}`, `om::nav::menu` |

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double for sudo: records the call and runs the command unprivileged.
+[[ -n "${OM_TEST_PACMAN_LOG:-}" ]] && printf 'sudo %s\n' "$*" >>"$OM_TEST_PACMAN_LOG"
+exec "$@"

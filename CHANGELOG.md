@@ -5,6 +5,19 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.0] — Shared layer for OMS (phase 3.1)
+
+### Added
+
+- `core/lib/packages.sh`: pacman abstraction. `missing` uses a single
+  `pacman -T` and honours "provides"; `install` runs
+  `sudo pacman -S --needed` through `om::exec` (dry-run aware). AUR helpers
+  are detected but never used.
+- `core/lib/filesystem.sh`: `om::fs::deploy`, which is idempotent and backs
+  up a file before replacing it, and `om::fs::restore`.
+- `om::kv::write`: atomic, private (mode 600), sorted key=value files.
+- Test doubles for `pacman` and `sudo`.
+
 ### Changed — OMI 0.7.0, Omarchy (phase 2.7)
 
 - Omarchy stays listed but cannot be chosen. Omarchy 4 is installed only

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Test double for pacman.
+#   OM_TEST_INSTALLED   space-separated installed package names
+#   OM_TEST_REPO        space-separated packages in the sync databases
+#   OM_TEST_PACMAN_LOG  file that records every invocation
+[[ -n "${OM_TEST_PACMAN_LOG:-}" ]] && printf 'pacman %s\n' "$*" >>"$OM_TEST_PACMAN_LOG"
+case "${1:-}" in
+    -T)
+        shift
+        [[ "${1:-}" == "--" ]] && shift
+        missing=0
+        for name in "$@"; do
+            if [[ " ${OM_TEST_INSTALLED:-} " != *" ${name} "* ]]; then
+                printf '%s\n' "$name"
+                missing=1
+            fi
+        done
+        (( missing )) && exit 127
+        exit 0
+        ;;
+    -Si)
+        shift
+        [[ "${1:-}" == "--" ]] && shift
+        [[ " ${OM_TEST_REPO:-} " == *" ${1:-} "* ]] && { printf 'Repository      : extra\nName            : %s\n' "$1"; exit 0; }
+        exit 1
+        ;;
+    -S) exit 0 ;;
+esac
+exit 0

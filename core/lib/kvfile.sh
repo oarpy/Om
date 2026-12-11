@@ -12,6 +12,11 @@
 #   - `#` inside a value is literal (no trailing comments)
 #   - keys must match ^[A-Za-z_][A-Za-z0-9_]*$
 #   - a repeated key keeps the last value
+#
+# Public API:
+#   om::kv::trim <text>
+#   om::kv::parse <file> <assoc_var> [error_var]
+#   om::kv::write <file> <assoc_var> [header]   atomic, mode 600, sorted keys
 
 [[ -n "${__OM_LIB_KVFILE_LOADED:-}" ]] && return 0
 __OM_LIB_KVFILE_LOADED=1
@@ -74,4 +79,43 @@ om::kv::parse() {
         return 1
     fi
     return 0
+}
+
+# om::kv::write <file> <assoc_array_name> [header_comment]
+#   Writes the array as key=value lines (keys sorted) through a temporary
+#   file in the same directory, then renames it: readers never see a partial
+#   file. Rejects invalid keys and values containing newlines.
+om::kv::write() {
+    local __kw_file="$1" __kw_header="${3:-}"
+    local -n __kw_in="$2"
+    local __kw_dir __kw_tmp __kw_key __kw_line
+    local -a __kw_keys=()
+
+    if [[ "$__kw_file" != /* ]]; then
+        return 1
+    fi
+    for __kw_key in "${!__kw_in[@]}"; do
+        om::validate::conf_key "$__kw_key" || return 1
+        [[ "${__kw_in[$__kw_key]}" != *$'\n'* ]] || return 1
+    done
+    mapfile -t __kw_keys < <(printf '%s\n' "${!__kw_in[@]}" | LC_ALL=C sort)
+
+    __kw_dir="$(dirname -- "$__kw_file")"
+    (umask 077 && mkdir -p -- "$__kw_dir") 2>/dev/null || return 1
+    __kw_tmp="$(umask 077 && mktemp -- "${__kw_dir}/.kv.XXXXXX")" || return 1
+
+    {
+        if [[ -n "$__kw_header" ]]; then
+            while IFS= read -r __kw_line; do
+                printf '# %s\n' "$__kw_line"
+            done <<<"$__kw_header"
+        fi
+        for __kw_key in "${__kw_keys[@]}"; do
+            [[ -n "$__kw_key" ]] || continue
+            printf '%s=%s\n' "$__kw_key" "${__kw_in[$__kw_key]}"
+        done
+    } >"$__kw_tmp" && chmod 600 -- "$__kw_tmp" && mv -f -- "$__kw_tmp" "$__kw_file" && return 0
+
+    rm -f -- "$__kw_tmp"
+    return 1
 }

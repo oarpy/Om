@@ -109,3 +109,31 @@ setup() {
     [ "$(om::error::describe 3)" = "is not compatible with this environment" ]
     [ "$(om::error::describe 42)" = "exited with unexpected code 42" ]
 }
+
+@test "kv: write is atomic, private, sorted and round-trips" {
+    local file="${BATS_TEST_TMPDIR}/conf/settings.conf"
+    # shellcheck disable=SC2034 # passed by name
+    local -A data=([zeta]="last one" [alpha]="1" [path]="/a/b") back=()
+
+    om::kv::write "$file" data "Written by a test"
+
+    [ "$(stat -c %a "$file")" = "600" ]
+    run cat "$file"
+    [ "${lines[0]}" = "# Written by a test" ]
+    [ "${lines[1]}" = "alpha=1" ]
+    [ "${lines[3]}" = "zeta=last one" ]
+    om::kv::parse "$file" back
+    [ "${back[path]}" = "/a/b" ]
+    [ "$(find "$(dirname "$file")" -name '.kv.*' | wc -l)" -eq 0 ]
+}
+
+@test "kv: write rejects bad keys, newlines and relative paths" {
+    # shellcheck disable=SC2034 # passed by name
+    local -A bad_key=([bad-key]=1) bad_value=([key]=$'two\nlines') ok=([key]=1)
+    run om::kv::write "${BATS_TEST_TMPDIR}/a.conf" bad_key
+    [ "$status" -eq 1 ]
+    run om::kv::write "${BATS_TEST_TMPDIR}/b.conf" bad_value
+    [ "$status" -eq 1 ]
+    run om::kv::write "relative.conf" ok
+    [ "$status" -eq 1 ]
+}

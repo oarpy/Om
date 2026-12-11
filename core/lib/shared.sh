@@ -30,6 +30,10 @@ source "${__om_shared_dir}/kvfile.sh" || return 1
 source "${__om_shared_dir}/system.sh" || return 1
 # shellcheck source=core/lib/exec.sh
 source "${__om_shared_dir}/exec.sh" || return 1
+# shellcheck source=core/lib/packages.sh
+source "${__om_shared_dir}/packages.sh" || return 1
+# shellcheck source=core/lib/filesystem.sh
+source "${__om_shared_dir}/filesystem.sh" || return 1
 # shellcheck source=core/tui/colors.sh
 source "${__om_core_dir}/tui/colors.sh" || return 1
 # shellcheck source=core/tui/components.sh
