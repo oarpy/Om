@@ -7,9 +7,9 @@ independent module: it needs only OM's shared layer (`core/lib` +
 > **Status: phase 2 complete (in simulation).** The wizard builds an
 > installation plan and **Install** runs the installation engine for Arch
 > Linux and CachyOS, with the Minimal, Desktop (KDE Plasma) and Tiling (Sway)
-> profiles. Simulation is fully covered by tests. **Real installations have
-> not been validated on a real machine or VM yet**, so they also require
-> `--experimental-install`. Omarchy is not installable from OMI; see
+> profiles. Simulation is fully covered by tests. Real installations were
+> validated in virtual machines (see [Validation](#validation)) but **not on
+> real hardware yet**, so they also require `--experimental-install`. Omarchy is not installable from OMI; see
 > [Omarchy](#omarchy).
 
 ## Usage
@@ -25,7 +25,7 @@ modules/omi/main.sh [options]
 | `--dry-run` | force simulation mode |
 | `--plan FILE` | load a saved plan and go straight to the summary |
 | `--export-plan FILE` | run the wizard, save the plan to `FILE` and exit |
-| `--experimental-install` | allow real installations (required until the engine is validated in a VM) |
+| `--experimental-install` | allow real installations (required until they are validated on real hardware) |
 
 ## Modes
 
@@ -137,12 +137,39 @@ through `om::exec::run`.
 | 6 | repositories | distribution hook (Arch uses the live ISO's mirrors) |
 | 7 | packages | `pacstrap -K`, see below |
 | 8 | fstab | `genfstab -U` |
-| 9 | system | time zone, clock, locale, keymap, host name, hosts; `sd-encrypt` hooks when encrypted; `mkinitcpio -P`; enables NetworkManager and `fstrim.timer` |
+| 9 | system | time zone, clock, locale, console keymap, host name, hosts; `sd-encrypt` hooks when encrypted; `mkinitcpio -P`; enables NetworkManager and `fstrim.timer` |
 | 10 | users | user in `wheel` with the hashed password (`chpasswd -e`), root locked, `/etc/sudoers.d/10-wheel` checked with `visudo` |
-| 11 | bootloader | systemd-boot (`bootctl install` plus a loader entry) or GRUB (`grub-install`, `grub-mkconfig`) |
-| 12 | environment | enables the profile's services |
+| 11 | bootloader | removes the firmware entries of the erased partitions; systemd-boot (`bootctl install` plus a loader entry) or GRUB (`grub-install`, `grub-mkconfig`); firmware entry with `efibootmgr`, see [Boot entries](#boot-entries) |
+| 12 | environment | the profile's files, the [keyboard layout](#keyboard-layout) of graphical sessions, the profile's services |
 | 13 | post_install | distribution hook |
 | 14 | finalize | copies the transcript to `/var/log/omi/install.log`, unmounts, closes LUKS |
+
+### Boot entries
+
+The firmware entry is named after the distribution and points at the new
+ESP (partition 1). Both boot loaders install their files from the chroot
+without touching the firmware, and OMI creates the entry with `efibootmgr`
+from the live system:
+
+- inside a chroot, `bootctl` cannot see udev, and the entry it writes names
+  no partition (an all-zero GUID)
+- `grub-install` does not register itself when an entry with the same label
+  and path already exists, even one for another disk or for an erased
+  partition
+
+Before the disk is erased, OMI records its partition GUIDs; the firmware
+entries that pointed at them are removed before the new one is created.
+Entries of other disks are never touched.
+
+### Keyboard layout
+
+Graphical sessions do not read the console keymap. OMI translates it to an
+XKB layout with systemd's `kbd-model-map`, the table `localectl set-keymap`
+uses, and writes `/etc/X11/xorg.conf.d/00-keyboard.conf` in the format
+`systemd-localed` uses (Xorg, Plasma and its login manager read it). Sway
+does not, so profiles with `keyboard=sway` also get
+`/etc/sway/config.d/10-omi-keyboard.conf`. A keymap the table does not know
+leaves graphical sessions on their default layout, with a warning.
 
 **Kernel command line:**
 
@@ -205,11 +232,35 @@ scripts.
    the `avx512f` CPU flag, because the CachyOS wiki warns that some Intel CPUs
    report v4 without being able to run AVX-512. The `znver4` repositories are
    not used yet (Zen 4/5 get v4).
-5. After `pacstrap`, the same sections are written to the new system's
-   `/etc/pacman.conf` and its keyring is populated.
+5. It sets pacman's `Architecture` option to the level's architectures
+   (`x86_64 x86_64_v3`, or `x86_64 x86_64_v3 x86_64_v4` for v4; the v4
+   repositories also carry v3 packages). Arch's pacman, the one on the live
+   ISO, refuses `x86_64_v3`/`x86_64_v4` packages otherwise; the wiki's manual
+   method gets around it by installing CachyOS's own pacman first.
+6. After `pacstrap`, the same sections and architectures are written to the
+   new system's `/etc/pacman.conf` and its keyring is populated.
 
 Blocks are written between `# BEGIN/END OMI repositories` markers, so
 running the step again replaces them instead of duplicating them.
+
+## Validation
+
+On 2026-12-11 real installations ran in QEMU virtual machines (UEFI firmware,
+virtio disk, KVM) booted from the official Arch Linux ISO (2026.12.01),
+with OM installed by `curl -fsSL https://www.oarpy.com/om | bash`. Each
+installed system was booted, unlocked and logged into:
+
+| Distribution | Profile | Storage | Boot loader | Keymap |
+|---|---|---|---|---|
+| Arch Linux | Minimal | ext4, encrypted | systemd-boot | us |
+| CachyOS | Minimal | btrfs | GRUB | us |
+| Arch Linux | Desktop (Plasma) | btrfs, encrypted | GRUB | es |
+| CachyOS | Tiling (Sway) | btrfs, encrypted | systemd-boot | us |
+
+The runs found four problems, fixed in OMI 0.7.2: CachyOS packages refused by
+pacman (`Architecture`), no keyboard layout in graphical sessions, GRUB not
+registered when an entry with its name already existed, and systemd-boot
+registered without a partition.
 
 ## Omarchy
 
@@ -243,7 +294,7 @@ Options for the future:
 
 ## Known limitations
 
-- Real installations are not validated yet (no VM run); `--experimental-install` is required.
+- Real installations were validated in virtual machines only, not on real hardware; `--experimental-install` is required.
 - UEFI only; BIOS/MBR is not supported.
 - The whole disk is erased; there is no manual partitioning or dual boot.
 - No swap partition or swap file (zram can be added later).
@@ -264,7 +315,8 @@ theming. Customization belongs to OMS.
 A profile is a directory `environments/<id>/` with:
 
 - `environment.conf`: `id`, `name`, `description`, `order`, `available`, and
-  optionally `unavailable_reason` and `services`
+  optionally `unavailable_reason`, `services` and `keyboard` (`sway`: also
+  write the keyboard layout for Sway)
 - `packages.list`
 - an optional `files/` tree, copied into the new system with mode 0644 (for
   example, Tiling ships `files/etc/greetd/config.toml`)

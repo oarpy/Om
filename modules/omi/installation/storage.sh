@@ -11,6 +11,7 @@ omi::install::step::partition() {
     disk="$(omi::plan::get disk)"
     [[ "$(omi::plan::get encrypt)" == "true" ]] && root_type="8309"
 
+    omi::install::remember_erased_partitions "$disk"
     om::exec::run -- wipefs --all --force "$disk" || return 1
     om::exec::run -- sgdisk --zap-all "$disk" || return 1
     om::exec::run -- sgdisk \

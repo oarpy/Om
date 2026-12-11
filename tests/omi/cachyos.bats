@@ -72,6 +72,45 @@ setup() {
     [ "$status" -eq 1 ]
 }
 
+@test "cachyos: pacman architectures for each level" {
+    [ "$(omi::distro::cachyos::architectures v4)" = "x86_64 x86_64_v3 x86_64_v4" ]
+    [ "$(omi::distro::cachyos::architectures v3)" = "x86_64 x86_64_v3" ]
+    [ "$(omi::distro::cachyos::architectures x86-64)" = "auto" ]
+}
+
+@test "pacman: the Architecture option of [options] is replaced, and re-applying keeps one" {
+    local conf once twice
+    conf="$(<"${OM_FIXTURES}/omi/pacman.conf")"
+
+    once="$(omi::pacman::with_architecture "$conf" "x86_64 x86_64_v3")"
+    twice="$(omi::pacman::with_architecture "$once" "x86_64 x86_64_v3")"
+
+    [ "$once" = "$twice" ]
+    [ "$(grep -c '^Architecture' <<<"$once")" -eq 1 ]
+    grep -qx 'Architecture = x86_64 x86_64_v3' <<<"$once"
+    grep -qx 'SigLevel = Required DatabaseOptional' <<<"$once"
+    grep -qx '\[core\]' <<<"$once"
+}
+
+@test "pacman: a commented or missing Architecture option is set inside [options]" {
+    run omi::pacman::with_architecture $'[options]\n#Architecture = auto\n\n[core]\nInclude = x' "x86_64 x86_64_v4"
+    [ "$status" -eq 0 ]
+    [ "${lines[1]}" = "Architecture = x86_64 x86_64_v4" ]
+    [[ "$output" != *"#Architecture"* ]]
+
+    run omi::pacman::with_architecture $'[options]\nSigLevel = Required\n\n[core]\nArchitecture = keep' "x86_64 x86_64_v3"
+    [ "$status" -eq 0 ]
+    run grep -n '^Architecture' <<<"$output"
+    [ "${lines[0]#*:}" = "Architecture = x86_64 x86_64_v3" ]
+    [ "${lines[1]#*:}" = "Architecture = keep" ]
+    [ "${lines[0]%%:*}" -lt 4 ]
+}
+
+@test "pacman: a configuration without [options] is rejected" {
+    run omi::pacman::with_architecture $'[core]\nInclude = x' "x86_64"
+    [ "$status" -eq 1 ]
+}
+
 @test "install: CachyOS sets up its repositories before pacstrap" {
     omi::install::run >/dev/null
 
@@ -90,6 +129,8 @@ setup() {
     grep -qxF '    | Server = https://mirror.cachyos.org/repo/$arch/$repo' "$OMI_TRANSCRIPT"
     grep -qxF '    | [cachyos-v3]' "$OMI_TRANSCRIPT"
     grep -qxF '    | Include = /etc/pacman.d/cachyos-v3-mirrorlist' "$OMI_TRANSCRIPT"
+    # Arch's pacman (live system and pacstrap) must accept x86_64_v3 packages.
+    grep -qxF '    | Architecture = x86_64 x86_64_v3' "$OMI_TRANSCRIPT"
 }
 
 @test "install: CachyOS boot entry uses the CachyOS kernel" {

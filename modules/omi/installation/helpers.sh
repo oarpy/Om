@@ -82,6 +82,52 @@ omi::pacman::with_repos() {
     fi
 }
 
+# omi::pacman::with_architecture <pacman.conf text> <architectures>
+#   Prints the configuration with the Architecture option of [options] set to
+#   <architectures> (e.g. "x86_64 x86_64_v3"). The first Architecture line of
+#   [options], commented or not, is replaced; without one, the option is added
+#   right after [options]. Other sections are left as they are.
+omi::pacman::with_architecture() {
+    local conf="$1" architectures="$2" line section="" set=0 has_options=0 has_option=0
+    local section_rx='^\[([^]]+)\][[:space:]]*$'
+    local option_rx='^[[:space:]]*#?[[:space:]]*Architecture[[:space:]]*='
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ $section_rx ]]; then
+            section="${BASH_REMATCH[1]}"
+        elif [[ "$section" == "options" && "$line" =~ $option_rx ]]; then
+            has_option=1
+        fi
+    done <<<"$conf"
+
+    section=""
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ $section_rx ]]; then
+            section="${BASH_REMATCH[1]}"
+            printf '%s\n' "$line"
+            if [[ "$section" == "options" ]]; then
+                has_options=1
+                if (( ! has_option && ! set )); then
+                    printf 'Architecture = %s\n' "$architectures"
+                    set=1
+                fi
+            fi
+            continue
+        fi
+        if [[ "$section" == "options" && "$line" =~ $option_rx ]] && (( ! set )); then
+            printf 'Architecture = %s\n' "$architectures"
+            set=1
+            continue
+        fi
+        printf '%s\n' "$line"
+    done <<<"$conf"
+
+    if (( ! has_options )); then
+        om::log::error "pacman: no [options] section found"
+        return 1
+    fi
+}
+
 omi::install::esp_partition() {
     omi::layout::partition "$(omi::plan::get disk)" 1
 }

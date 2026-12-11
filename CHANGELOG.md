@@ -5,6 +5,44 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.7.1] — First real installations (OMI 0.7.2)
+
+OMI installed systems for real for the first time, in QEMU virtual machines
+booted from the official Arch Linux ISO, with OM installed from
+https://www.oarpy.com/om. The four combinations tried are listed in
+`docs/omi.md` (Validation); the runs found these problems.
+
+### Fixed
+
+- **CachyOS could not be installed**: pacman on the live ISO refused the
+  optimized `x86_64_v3`/`x86_64_v4` packages. OMI now sets pacman's
+  `Architecture` option for the CPU level, in the live system and in the new
+  system.
+- **Graphical sessions ignored the chosen keyboard layout**, so the Plasma
+  login rejected passwords typed on a non-US keyboard. OMI now writes the
+  layout for Xorg and Plasma (`/etc/X11/xorg.conf.d/00-keyboard.conf`,
+  translated with systemd's `kbd-model-map`) and, for the Tiling profile,
+  for Sway.
+- **A reinstalled GRUB system did not boot**: `grub-install` does not
+  register itself when an entry with its name exists, even one for an erased
+  partition or another disk.
+- **systemd-boot was registered without a partition**: inside the chroot
+  `bootctl` cannot see udev.
+  Both boot loaders now install without touching the firmware, and OMI
+  creates the entry with `efibootmgr` from the live system, named after the
+  distribution. The firmware entries of the partitions OMI erased are
+  removed first; entries of other disks are never touched.
+
+### Changed
+
+- The installer needs `efibootmgr` in the live system (the Arch ISO has it).
+- Environment profiles can set `keyboard=sway`.
+
+### Not done
+
+- Real installations were not tried on real hardware, so they still need
+  `--experimental-install`.
+
 ## [0.7.0] — Distribution and releases (phase 6)
 
 ### Added

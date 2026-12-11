@@ -60,7 +60,8 @@ in_order() {
         "arch-chroot /mnt useradd -m -G wheel -s /bin/bash alice" \
         "arch-chroot /mnt chpasswd -e <<< [stdin redacted]" \
         "arch-chroot /mnt passwd -l root" \
-        "arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB" \
+        "arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB --no-nvram" \
+        "efibootmgr --create --disk ${DISK} --part 1 --label Arch\\ Linux --loader \\\\EFI\\\\GRUB\\\\grubx64.efi" \
         "arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg" \
         "umount -R /mnt" \
         "cryptsetup close omi-root"
@@ -78,12 +79,44 @@ in_order() {
         "mkfs.ext4 -F -L root ${DISK}-part2" \
         "mount ${DISK}-part2 /mnt" \
         "pacstrap -K /mnt base linux linux-firmware sudo networkmanager nano man-db dosfstools e2fsprogs intel-ucode" \
-        "arch-chroot /mnt bootctl install" \
+        "arch-chroot /mnt bootctl install --variables=no" \
+        "efibootmgr --create --disk ${DISK} --part 1 --label Arch\\ Linux --loader \\\\EFI\\\\systemd\\\\systemd-bootx64.efi" \
         "umount -R /mnt"
     run commands
     [[ "$output" != *"cryptsetup"* ]]
     [[ "$output" != *"btrfs"* ]]
     [[ "$output" != *"mkinitcpio.conf.d"* ]]
+}
+
+@test "install: boot entries of the partitions it erased are removed, and only those" {
+    # shellcheck disable=SC2329 # replace the readers of the disk and the firmware
+    omi::install::disk_partuuids() { printf '%s\n' 'a3065c16-8aec-468a-9ab3-6cbb7824326a'; }
+    # shellcheck disable=SC2329
+    omi::install::efi_entries() {
+        printf 'BootOrder: 0002,0003\n'
+        printf 'Boot0002* GRUB\tHD(1,GPT,A3065C16-8AEC-468A-9AB3-6CBB7824326A,0x800,0x200000)/\\EFI\\GRUB\\grubx64.efi\n'
+        printf '      dp: 04 01 2a 00\n'
+        printf 'Boot0003* Other system\tHD(1,GPT,11111111-2222-3333-4444-555555555555,0x800,0x200000)/\\EFI\\GRUB\\grubx64.efi\n'
+    }
+    omi::plan::set bootloader systemd-boot
+    omi::install::run >/dev/null
+
+    in_order \
+        "efibootmgr --bootnum 0002 --delete-bootnum" \
+        "arch-chroot /mnt bootctl install --variables=no"
+    run commands
+    [[ "$output" != *"--bootnum 0003"* ]]
+}
+
+@test "install: a new disk has no boot entries to remove" {
+    # shellcheck disable=SC2329 # replace the readers of the disk and the firmware
+    omi::install::disk_partuuids() { :; }
+    # shellcheck disable=SC2329
+    omi::install::efi_entries() { printf 'Boot0002* GRUB\tHD(1,GPT,a3065c16-8aec-468a-9ab3-6cbb7824326a)\n'; }
+    omi::install::run >/dev/null
+
+    run commands
+    [[ "$output" != *"--delete-bootnum"* ]]
 }
 
 @test "install: written files are shown for review in simulation" {

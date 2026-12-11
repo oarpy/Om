@@ -8,8 +8,10 @@
 #   1. import and locally sign the CachyOS key
 #   2. bootstrap the [cachyos] repository, install the keyring and mirror
 #      lists from it (pacman verifies them with that key)
-#   3. place the repositories for the CPU level above [core]
-# The same repositories are written to the new system's pacman.conf.
+#   3. place the repositories for the CPU level above [core] and let pacman
+#      accept that level's packages (Architecture option)
+# The same repositories and architectures are written to the new system's
+# pacman.conf.
 #
 # Test hooks: OMI_LDSO (dynamic loader used to read the CPU level),
 # OMI_LIVE_PACMAN_CONF (pacman.conf of the live system).
@@ -46,6 +48,28 @@ omi::distro::cachyos::cpu_level() {
     fi
 }
 
+# omi::distro::cachyos::architectures <level> — pacman's Architecture option.
+# The optimized repositories publish x86_64_v3 / x86_64_v4 packages, which the
+# live system's pacman (Arch's) installs only when that architecture is listed;
+# the wiki's manual method gets there by installing CachyOS's own pacman, which
+# checks the CPU by itself.
+omi::distro::cachyos::architectures() {
+    case "$1" in
+        v4) printf 'x86_64 x86_64_v3 x86_64_v4' ;;
+        v3) printf 'x86_64 x86_64_v3' ;;
+        *) printf 'auto' ;;
+    esac
+}
+
+# omi::distro::cachyos::config_for <pacman.conf text> <level>
+#   Prints the configuration with the level's repositories and architectures.
+omi::distro::cachyos::config_for() {
+    local conf="$1" level="$2" content
+
+    content="$(omi::pacman::with_repos "$conf" "$(omi::distro::cachyos::repo_block "$level")")" || return 1
+    omi::pacman::with_architecture "$content" "$(omi::distro::cachyos::architectures "$level")"
+}
+
 # omi::distro::cachyos::repo_block <level> — final repository sections.
 omi::distro::cachyos::repo_block() {
     local level="$1" repo
@@ -75,7 +99,7 @@ omi::distro::cachyos::configure_repos() {
     omi::install::write_live_file "$conf_file" 0644 "${content}"$'\n' || return 1
     om::exec::run -- pacman -Sy --noconfirm --needed "${OMI_CACHYOS_BOOTSTRAP_PACKAGES[@]}" || return 1
 
-    content="$(omi::pacman::with_repos "$conf" "$(omi::distro::cachyos::repo_block "$level")")" || return 1
+    content="$(omi::distro::cachyos::config_for "$conf" "$level")" || return 1
     omi::install::write_live_file "$conf_file" 0644 "${content}"$'\n' || return 1
     om::exec::run -- pacman -Sy
 }
@@ -95,7 +119,7 @@ omi::distro::cachyos::post_install() {
         return 1
     fi
 
-    content="$(omi::pacman::with_repos "$conf" "$(omi::distro::cachyos::repo_block "$level")")" || return 1
+    content="$(omi::distro::cachyos::config_for "$conf" "$level")" || return 1
     omi::install::write_file /etc/pacman.conf 0644 "${content}"$'\n' || return 1
     omi::install::chroot pacman-key --populate archlinux cachyos
 }

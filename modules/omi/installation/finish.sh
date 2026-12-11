@@ -23,6 +23,8 @@ omi::install::step::environment() {
         omi::install::write_file "/${relative}" 0644 "${content}"$'\n' || return 1
     done
 
+    omi::install::keyboard || return 1
+
     omi::catalog::split "$(omi::catalog::env "$environment" services)" services
     if (( ${#services[@]} == 0 )); then
         printf 'No services to enable for this environment.\n'

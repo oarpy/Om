@@ -15,6 +15,7 @@
 #                                       repositories signed with an extra key)
 # environment.conf: id name description order available [unavailable_reason]
 #                   [services]  (comma list enabled on the installed system)
+#                   [keyboard]  sway: also write the keyboard layout for Sway
 #
 # Public API:
 #   omi::catalog::load <omi_dir>
@@ -88,8 +89,10 @@ omi::catalog::_load_env() {
         || { omi::catalog::_error "$conf" "order must be a positive integer"; return 1; }
     om::validate::bool "${entry[available]}" \
         || { omi::catalog::_error "$conf" "available must be true or false"; return 1; }
+    [[ -z "${entry[keyboard]:-}" || "${entry[keyboard]}" == "sway" ]] \
+        || { omi::catalog::_error "$conf" "keyboard must be empty or sway"; return 1; }
 
-    for field in id name description order available unavailable_reason services; do
+    for field in id name description order available unavailable_reason services keyboard; do
         OMI_ENVS["${id}:${field}"]="${entry[$field]:-}"
     done
 }

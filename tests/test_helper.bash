@@ -29,6 +29,7 @@ om_test_env() {
     export OM_SYS_CPUINFO="${OM_FIXTURES}/omi/cpuinfo"
     export OMI_LDSO="${OM_FIXTURES}/omi/bin/fake-ldso"
     export OMI_LIVE_PACMAN_CONF="${OM_FIXTURES}/omi/pacman.conf"
+    export OMI_KBD_MODEL_MAP="${OM_FIXTURES}/omi/kbd-model-map"
     # AI agents: an empty catalog unless a test provides one, so the agents
     # installed on the host never change a test's result.
     export OMS_AI_TARGETS_DIR="${OM_FIXTURES}/oms/ai-targets"
@@ -129,7 +130,7 @@ om_load_omi() {
         disks/probe.sh disks/layout.sh tui/wizard.sh tui/confirm-erase.sh tui/install.sh \
         installation/helpers.sh installation/engine.sh installation/preflight.sh \
         installation/storage.sh installation/base.sh installation/system.sh \
-        installation/bootloader.sh installation/finish.sh distros/archlinux/distro.sh \
+        installation/bootloader.sh installation/keyboard.sh installation/finish.sh distros/archlinux/distro.sh \
         distros/cachyos/distro.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"

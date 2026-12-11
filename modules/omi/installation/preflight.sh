@@ -7,7 +7,7 @@
 omi::install::step::preflight() {
     local cmd
     local -a problems=() commands=(
-        wipefs sgdisk partprobe udevadm mkfs.fat pacstrap genfstab arch-chroot blkid mount umount
+        wipefs sgdisk partprobe udevadm mkfs.fat pacstrap genfstab arch-chroot blkid mount umount efibootmgr
     )
 
     om::sys::is_root || problems+=("not running as root")

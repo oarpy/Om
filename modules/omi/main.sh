@@ -55,7 +55,7 @@ source "${OMI_DIR}/tui/summary.sh"
 source "${OMI_DIR}/tui/confirm-erase.sh"
 # shellcheck source=modules/omi/tui/install.sh
 source "${OMI_DIR}/tui/install.sh"
-for __omi_file in helpers engine preflight storage base system bootloader finish; do
+for __omi_file in helpers engine preflight storage base system bootloader keyboard finish; do
     # shellcheck source=/dev/null
     source "${OMI_DIR}/installation/${__omi_file}.sh"
 done
