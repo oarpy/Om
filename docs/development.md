@@ -108,11 +108,9 @@ and refuses to sign when the key is not the private half of
    | `install.sh` | `https://install.oarpy.com/om` |
 
    `<release_url>` is the `release_url` setting in `config/defaults.conf`:
-   `https://install.oarpy.com/om`. The installer is served at that address
-   itself and the other three files below it, so the server has to answer
-   both `/om` and `/om/release.conf`. Object storage and a routing rule
-   allow that; a plain directory of files does not, because `om` cannot be
-   a file and a directory at once.
+   `https://install.oarpy.com/om`. On the server all four files go into
+   one folder, `om/`, at the root of the `install.oarpy.com` site (see
+   [Hosting](#hosting)).
 
    Upload the archive before the manifest, so the manifest never names an
    archive that is not there yet. Keep the archives of earlier releases.
@@ -135,12 +133,48 @@ and refuses to sign when the key is not the private half of
 How these files are verified on the user's side is described in
 [architecture.md](architecture.md#what-makes-a-release-trusted).
 
+### Hosting
+
+`install.oarpy.com` is a subdomain of a shared Apache hosting plan. The
+installer has to answer at `/om` and the release files at `/om/...`, and
+`om` cannot be a file and a folder at once, so the installer is the index
+of the folder:
+
+```text
+<folder of the install.oarpy.com site>/
+└── om/
+    ├── .htaccess            DirectoryIndex install.sh
+    ├── install.sh
+    ├── release.conf
+    ├── release.conf.sig
+    └── om-<version>.tar.gz
+```
+
+`.htaccess` is uploaded once and holds one line:
+
+```apache
+DirectoryIndex install.sh
+```
+
+The server redirects `/om` to `/om/`, which `curl -fsSL` follows. The
+subdomain needs a certificate valid for `install.oarpy.com`: the installer
+and `om update` accept only https.
+
+After publishing, check from any machine:
+
+```bash
+curl -fsSL https://install.oarpy.com/om | head -n 3
+```
+
+```bash
+curl -fsS https://install.oarpy.com/om/release.conf
+```
+
+The first prints the top of the installer, the second the manifest of the
+release just published.
+
 ### Not decided yet
 
-- **Hosting.** Releases and the installer are published at
-  `https://install.oarpy.com/om`. The address is set in
-  `config/defaults.conf` and `bootstrap/install.sh` (a test checks that
-  both agree). Nothing has been uploaded.
 - **License.** The repository has no top-level `LICENSE`. The Oms shell
   and omctl are AGPL-3.0 and a release contains them, with their `LICENSE`
   and `NOTICE` files. `contents.list` already includes a top-level
