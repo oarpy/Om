@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/omi/main.sh — OmInstaller (OMI) entry point.
-# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.4.0),
+# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.5.1),
 #           openssl (password hashing).
 #
 # Runs launched by OM (which provides OM_LIB_DIR) or standalone:
@@ -25,8 +25,8 @@ if [[ ! -r "${OMI_LIB_DIR}/shared.sh" ]]; then
 fi
 # shellcheck source=core/lib/shared.sh
 source "${OMI_LIB_DIR}/shared.sh" || exit 3
-if ! declare -F om::exec::run om::ui::select om::ui::input_closed >/dev/null; then
-    printf 'omi: error: the OM shared library is too old (OM 0.4.0 or newer is required)\n' >&2
+if ! declare -F om::exec::run om::ui::select om::ui::input_closed om::pkg::read_list >/dev/null; then
+    printf 'omi: error: the OM shared library is too old (OM 0.5.1 or newer is required)\n' >&2
     exit 3
 fi
 

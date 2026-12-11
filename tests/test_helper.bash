@@ -29,7 +29,10 @@ om_test_env() {
     export OM_SYS_CPUINFO="${OM_FIXTURES}/omi/cpuinfo"
     export OMI_LDSO="${OM_FIXTURES}/omi/bin/fake-ldso"
     export OMI_LIVE_PACMAN_CONF="${OM_FIXTURES}/omi/pacman.conf"
-    export PATH="${OM_FIXTURES}/omi/bin:${PATH}"
+    # Fake pacman and sudo for every test: no test can reach the real ones.
+    export PATH="${OM_FIXTURES}/omi/bin:${OM_FIXTURES}/core/bin:${PATH}"
+    export OM_TEST_INSTALLED="" OM_TEST_REPO=""
+    unset OM_TEST_PACMAN_LOG
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
     mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
@@ -96,4 +99,21 @@ om_load_omi() {
     done
     omi::catalog::load "$OMI_DIR"
     omi::sources::load
+}
+
+# Loads OMS's internal libraries (not its entry point) into the test shell,
+# scanning the fixture components.
+om_load_oms() {
+    om_load_core
+    om::ui::init never
+    OMS_DIR="${OM_TEST_ROOT}/modules/oms"
+    export OMS_COMPONENT_PATHS="${OM_FIXTURES}/oms/components"
+    local file
+    for file in config.sh settings.sh components/registry.sh components/manager.sh detect.sh \
+        tui/status.sh tui/components.sh tui/menu.sh; do
+        # shellcheck source=/dev/null
+        source "${OMS_DIR}/${file}"
+    done
+    oms::settings::load
+    oms::registry::load
 }

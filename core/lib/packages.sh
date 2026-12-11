@@ -13,6 +13,9 @@
 # Public API:
 #   om::pkg::backend                     prints pacman, or nothing
 #   om::pkg::valid_name <name>
+#   om::pkg::read_list <file> <array_var>   append names from a package list
+#                                        (one per line, # comments); a missing
+#                                        file is an empty list
 #   om::pkg::is_installed <name>         true when installed (or provided)
 #   om::pkg::missing <array_var> <names...>   names not satisfied locally
 #   om::pkg::available <name>            present in the sync databases
@@ -32,9 +35,27 @@ om::pkg::valid_name() {
     [[ "${1:-}" =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]
 }
 
+om::pkg::read_list() {
+    local __rl_file="$1" __rl_line
+    local -n __rl_out="$2"
+
+    [[ -r "$__rl_file" ]] || return 0
+    while IFS= read -r __rl_line || [[ -n "$__rl_line" ]]; do
+        __rl_line="${__rl_line%%#*}"
+        __rl_line="$(om::kv::trim "$__rl_line")"
+        [[ -n "$__rl_line" ]] || continue
+        if ! om::pkg::valid_name "$__rl_line"; then
+            om::log::error "packages: invalid package name '${__rl_line}' in ${__rl_file}"
+            return 1
+        fi
+        __rl_out+=("$__rl_line")
+    done <"$__rl_file"
+}
+
 om::pkg::is_installed() {
     om::pkg::valid_name "${1:-}" || return 1
-    pacman -T -- "$1" >/dev/null 2>&1
+    # pacman -T exits 127 for unsatisfied names; normalize to 1.
+    pacman -T -- "$1" >/dev/null 2>&1 || return 1
 }
 
 # Fills the array with the names pacman cannot satisfy from installed

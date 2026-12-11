@@ -15,6 +15,7 @@ setup() {
 
 @test "packages: backend and name validation" {
     [ "$(om::pkg::backend)" = "pacman" ]
+    [ -z "$(PATH=/nonexistent om::pkg::backend)" ]
     om::pkg::valid_name foot
     om::pkg::valid_name lib32-mesa
     om::pkg::valid_name gtk2+extra
@@ -30,7 +31,7 @@ setup() {
     local -a missing=()
     om::pkg::is_installed foot
     run om::pkg::is_installed sway
-    [ "$status" -ne 0 ] # pacman -T exits 127 for unsatisfied names
+    [ "$status" -eq 1 ]
 
     : >"$OM_TEST_PACMAN_LOG"
     om::pkg::missing missing foot sway niri "bad name"

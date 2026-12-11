@@ -1,0 +1,5 @@
+# Hyprland: packages OMS requires for this environment.
+# Phase 3 declares only the compositor and its portal; the full desktop
+# (bar, launcher, themes, configuration) is defined in phase 4.
+hyprland
+xdg-desktop-portal-hyprland

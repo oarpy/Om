@@ -50,7 +50,7 @@ isolated_tree() {
     tree="$(isolated_tree oms)"
     [ ! -e "${tree}/modules/omi" ]
 
-    run "${tree}/modules/oms/main.sh" <<<'2'
+    run "${tree}/modules/oms/main.sh" <<<'3'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== OMSHELL =="* ]]
 }

@@ -142,22 +142,6 @@ omi::distro::hook() {
     fi
 }
 
-# omi::packages::_read_list <file> <array_var> — appends package names.
-omi::packages::_read_list() {
-    local file="$1" line
-    local -n __rl_pkgs="$2"
-    [[ -r "$file" ]] || return 0
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        line="$(om::kv::trim "$line")"
-        [[ -z "$line" || "$line" == \#* ]] && continue
-        if [[ ! "$line" =~ ^[a-z0-9@._+-]+$ ]]; then
-            om::log::error "packages: invalid package name '${line}' in ${file}"
-            return 1
-        fi
-        __rl_pkgs+=("$line")
-    done <"$file"
-}
-
 # Everything pacstrap installs, derived from the plan.
 omi::packages::collect() {
     local -n __pc_out="$1"
@@ -168,7 +152,7 @@ omi::packages::collect() {
     local key item vendor bootloader error=""
 
     __pc_out=()
-    omi::packages::_read_list "${distro_dir}/packages/base.list" __pc_out || return 1
+    om::pkg::read_list "${distro_dir}/packages/base.list" __pc_out || return 1
     om::kv::parse "${distro_dir}/packages/extras.conf" extras error || {
         om::log::error "packages: ${error}"
         return 1
@@ -182,5 +166,5 @@ omi::packages::collect() {
             __pc_out+=("$item")
         done
     done
-    omi::packages::_read_list "${OMI_DIR}/environments/$(omi::plan::get environment)/packages.list" __pc_out
+    om::pkg::read_list "${OMI_DIR}/environments/$(omi::plan::get environment)/packages.list" __pc_out
 }

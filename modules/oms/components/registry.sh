@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# modules/oms/components/registry.sh — discovery of OMS components.
+# Requires: Bash >= 4.4, OM shared layer, modules/oms/config.sh.
+#
+# A component is anything OMS can manage: a desktop environment today,
+# appearance or application sets later. Each one is a directory:
+#   <id>/component.conf           metadata (data only, never executed)
+#   <id>/packages/required.list   packages the component needs
+#   <id>/packages/optional.list   packages offered but not required
+#   <id>/config/...               files deployed under ~/.config/
+#
+# component.conf:
+#   id name description   required; id must equal the directory name
+#   type                  environment | component
+#   order                 positive integer used for sorting
+#   available             true | false, with unavailable_reason when false
+#   session               (environments) XDG_CURRENT_DESKTOP names, comma list
+#   detect_package        (environments) package that means "installed"
+#
+# Public API:
+#   oms::registry::load
+#   oms::registry::get <id> <field>     also: dir
+#   oms::registry::has <id>
+#   oms::registry::ids <type> <array_var>
+#   OMS_COMPONENT_IDS, OMS_COMPONENT_ERRORS
+
+[[ -n "${__OMS_REGISTRY_LOADED:-}" ]] && return 0
+__OMS_REGISTRY_LOADED=1
+
+declare -ga OMS_COMPONENT_IDS=()
+declare -gA OMS_COMPONENTS=()
+declare -ga OMS_COMPONENT_ERRORS=()
+
+oms::registry::get() {
+    printf '%s' "${OMS_COMPONENTS["${1:-}:${2:-}"]:-}"
+}
+
+oms::registry::has() {
+    [[ -n "${OMS_COMPONENTS["${1:-}:id"]:-}" ]]
+}
+
+oms::registry::ids() {
+    local type="$1" id
+    local -n __ri_out="$2"
+    __ri_out=()
+    for id in "${OMS_COMPONENT_IDS[@]}"; do
+        [[ "${OMS_COMPONENTS["${id}:type"]}" == "$type" ]] && __ri_out+=("$id")
+    done
+    return 0
+}
+
+oms::registry::_error() {
+    OMS_COMPONENT_ERRORS+=("$1: $2")
+    om::log::warn "components: $1: $2"
+    return 1
+}
+
+oms::registry::_load_one() {
+    local conf="$1" dir id field error=""
+    local -A entry=()
+
+    dir="$(cd -- "$(dirname -- "$conf")" && pwd -P)" || return 1
+    om::kv::parse "$conf" entry error || { oms::registry::_error "$conf" "$error"; return 1; }
+    for field in id name description type order available; do
+        [[ -n "${entry[$field]:-}" ]] || { oms::registry::_error "$conf" "missing '${field}'"; return 1; }
+    done
+
+    id="${entry[id]}"
+    om::validate::module_id "$id" || { oms::registry::_error "$conf" "invalid id '${id}'"; return 1; }
+    [[ "$id" == "$(basename -- "$dir")" ]] || { oms::registry::_error "$conf" "id must match its directory"; return 1; }
+    if oms::registry::has "$id"; then
+        oms::registry::_error "$conf" "duplicate id '${id}'"
+        return 1
+    fi
+    [[ "${entry[type]}" == "environment" || "${entry[type]}" == "component" ]] \
+        || { oms::registry::_error "$conf" "type must be environment or component"; return 1; }
+    om::validate::positive_int "${entry[order]}" \
+        || { oms::registry::_error "$conf" "order must be a positive integer"; return 1; }
+    om::validate::bool "${entry[available]}" \
+        || { oms::registry::_error "$conf" "available must be true or false"; return 1; }
+    if [[ -n "${entry[detect_package]:-}" ]] && ! om::pkg::valid_name "${entry[detect_package]}"; then
+        oms::registry::_error "$conf" "invalid detect_package"
+        return 1
+    fi
+
+    for field in id name description type order available unavailable_reason session detect_package; do
+        OMS_COMPONENTS["${id}:${field}"]="${entry[$field]:-}"
+    done
+    OMS_COMPONENTS["${id}:dir"]="$dir"
+}
+
+oms::registry::load() {
+    local dir conf line
+    local -a paths=() ordered=()
+
+    OMS_COMPONENT_IDS=()
+    OMS_COMPONENTS=()
+    OMS_COMPONENT_ERRORS=()
+
+    IFS=: read -r -a paths <<<"$(oms::config::component_paths)"
+    for dir in "${paths[@]}"; do
+        [[ -d "$dir" ]] || continue
+        for conf in "$dir"/*/component.conf; do
+            [[ -f "$conf" ]] || continue
+            oms::registry::_load_one "$conf" || true
+        done
+    done
+
+    mapfile -t ordered < <(
+        for line in "${!OMS_COMPONENTS[@]}"; do
+            [[ "$line" == *":id" ]] || continue
+            printf '%s %s\n' "${OMS_COMPONENTS["${line%:id}:order"]}" "${line%:id}"
+        done | sort -n -k1,1 -k2,2
+    )
+    for line in "${ordered[@]}"; do
+        OMS_COMPONENT_IDS+=("${line#* }")
+    done
+    om::log::debug "components: ${#OMS_COMPONENT_IDS[@]} found, ${#OMS_COMPONENT_ERRORS[@]} invalid"
+}

@@ -154,7 +154,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 3 ]
     [[ "$output" == *"OM shared library not found"* ]]
 
-    printf '# an old shared layer without the 0.4.0 API\n' >"${fake}/shared.sh"
+    printf '# an old shared layer without the 0.5.1 API\n' >"${fake}/shared.sh"
     OM_LIB_DIR="$fake" run "$copy/main.sh" --version
     [ "$status" -eq 3 ]
     [[ "$output" == *"too old"* ]]

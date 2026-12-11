@@ -1,21 +1,26 @@
 #!/usr/bin/env bats
-# OMS placeholder: standalone behavior and module contract.
+# OMS entry point: CLI, status, menus and the apply flow.
+# pacman and sudo are test doubles (tests/fixtures/core/bin).
 
 load ../test_helper
 
 setup() {
     om_test_env
     OMS="${OM_TEST_ROOT}/modules/oms/main.sh"
+    export OMS_COMPONENT_PATHS="${OM_FIXTURES}/oms/components"
+    export OM_TEST_PACMAN_LOG="${BATS_TEST_TMPDIR}/pacman.log"
+    export XDG_CURRENT_DESKTOP="DemoSession" XDG_SESSION_TYPE="wayland"
 }
 
-@test "oms: --version and --help work standalone" {
+@test "oms: --version and --help" {
     run "$OMS" --version
     [ "$status" -eq 0 ]
-    [ "$output" = "oms 0.1.0" ]
+    [ "$output" = "oms $(om_module_version oms)" ]
 
     run "$OMS" --help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"OmShell 0.1.0"* ]]
+    [[ "$output" == *"--dry-run"* ]]
+    [[ "$output" == *"status"* ]]
 }
 
 @test "oms: unknown arguments are a usage error" {
@@ -24,40 +29,126 @@ setup() {
     [[ "$output" == *"oms: error: unknown argument: '--bogus'"* ]]
 }
 
-@test "oms: standalone menu offers Exit and returns 0" {
-    run "$OMS" <<<$'1\n2'
+@test "oms: status prints the overview and every component" {
+    OM_TEST_INSTALLED="demo-wm" run "$OMS" status
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Distribution:        Arch Linux"* ]]
+    [[ "$output" == *"Package manager:     pacman"* ]]
+    [[ "$output" == *"Session:             DemoSession (wayland)"* ]]
+    [[ "$output" == *"Running environment: Demo Environment"* ]]
+    [[ "$output" == *"Installed:           Demo Environment"* ]]
+    [[ "$output" == *"Managed by OMS:      none selected yet"* ]]
+    [[ "$output" =~ demo-env\ +environment\ +yes\ +Partially\ applied ]]
+    [[ "$output" =~ announced\ +environment\ +no\ +later ]]
+    [[ "$output" =~ demo-tool\ +component\ +yes\ +Not\ applied ]]
+    [[ "$output" == *"Invalid components:"* ]]
+}
+
+@test "oms: main menu lists status, environments, components and exit" {
+    run "$OMS" <<<'4'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== OMSHELL =="* ]]
-    [[ "$output" == *"[About OmShell]"* ]]
-    [[ "$output" == *"2) Exit"* ]]
+    [[ "$output" == *"1) System status"* ]]
+    [[ "$output" == *"2) Environments"* ]]
+    [[ "$output" == *"3) Components"* ]]
+    [[ "$output" == *"4) Exit"* ]]
 }
 
-@test "oms: offers 'Back to OM' when launched by OM" {
-    OM_LAUNCHED_BY=om run "$OMS" <<<'2'
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"2) Back to OM"* ]]
-}
-
-@test "oms: end of input returns control cleanly" {
+@test "oms: offers 'Back to OM' when launched by OM; end of input exits cleanly" {
+    OM_LAUNCHED_BY=om run "$OMS" <<<'4'
+    [[ "$output" == *"4) Back to OM"* ]]
     run "$OMS" </dev/null
     [ "$status" -eq 0 ]
 }
 
-@test "oms: logs with its own tag" {
-    local log="${BATS_TEST_TMPDIR}/oms.log"
-    OM_LOG_FILE="$log" run "$OMS" <<<'2'
-    grep -q "\[INFO\] \[oms\] OmShell 0.1.0 started (launched by: standalone)" "$log"
+@test "oms: environments are tagged and unavailable ones are disabled" {
+    OM_TEST_INSTALLED="demo-wm" run "$OMS" <<<$'2\n2\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"1) Demo Environment  [running,installed]"* ]]
+    [[ "$output" == *"2) Announced [unavailable: later]"* ]]
+    [[ "$output" == *"Option 2 is not available: later"* ]]
 }
 
-@test "oms: fails with INCOMPATIBLE when the shared library is missing" {
-    local copy="${BATS_TEST_TMPDIR}/lonely/oms"
-    mkdir -p "$copy"
-    cp "${OM_TEST_ROOT}/modules/oms/"* "$copy/"
+@test "oms: applying an environment installs packages and configuration" {
+    # 2 Environments -> 1 Demo -> 1 Apply -> optional? n -> apply? y
+    # -> 4 Back (component) -> 3 Back (list) -> 4 Exit
+    run "$OMS" <<<$'2\n1\n1\nn\ny\n4\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Also install the optional packages?"* ]]
+    [[ "$output" == *"Required packages: missing demo-wm demo-portal"* ]]
+    [[ "$output" == *"[Demo Environment applied]"* ]]
+    [[ "$output" == *"~/.config/demo/demo.conf: created"* ]]
+    grep -qx 'sudo pacman -S --needed -- demo-wm demo-portal' "$OM_TEST_PACMAN_LOG"
+    [ "$(cat "${XDG_CONFIG_HOME}/demo/demo.conf")" = "theme=om" ]
+}
+
+@test "oms: declining the confirmation applies nothing" {
+    run "$OMS" <<<$'2\n1\n1\nn\nn\n4\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [ ! -e "${XDG_CONFIG_HOME}/demo" ]
+    # Only read-only queries (pacman -T) may have run.
+    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    [ "$output" = "0" ]
+}
+
+@test "oms: --dry-run walks the flow without changing anything" {
+    run "$OMS" --dry-run <<<$'2\n1\n1\ny\ny\n4\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"SIMULATION - nothing will be changed"* ]]
+    [[ "$output" == *"[dry-run] sudo pacman -S --needed -- demo-wm demo-portal demo-extra"* ]]
+    [[ "$output" == *"Simulation: nothing was changed."* ]]
+    [ ! -e "${XDG_CONFIG_HOME}/demo" ]
+    run grep -c 'pacman -S' "$OM_TEST_PACMAN_LOG"
+    [ "$output" = "0" ]
+}
+
+@test "oms: an environment can be selected and the choice persists" {
+    # 2 Environments -> 1 Demo -> 2 Manage with OMS -> 4 Back -> 3 Back -> 4 Exit
+    run "$OMS" <<<$'2\n1\n2\n4\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"OMS now manages Demo Environment."* ]]
+    grep -qx 'environment=demo-env' "${XDG_CONFIG_HOME}/om/oms.conf"
+
+    run "$OMS" status
+    [[ "$output" == *"Managed by OMS:      Demo Environment"* ]]
+    run "$OMS" <<<$'2\n3\n4\n'
+    [[ "$output" == *"Demo Environment  [running,managed]"* ]]
+}
+
+@test "oms: an applied component offers nothing to apply" {
+    export OM_TEST_INSTALLED="demo-tool-pkg"
+    # 3 Components -> 1 Demo Tool -> 1 Apply (disabled) -> 3 Back -> 2 Back -> 4 Exit
+    run "$OMS" <<<$'3\n1\n1\n3\n2\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"1) Apply [unavailable: already up to date]"* ]]
+    [[ "$output" == *"Up to date"* ]]
+}
+
+@test "oms: details show packages and files" {
+    run "$OMS" <<<$'2\n1\n3\n4\n3\n4\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Fixture environment with packages and configuration"* ]]
+    [[ "$output" == *"Optional packages: not installed demo-extra"* ]]
+    [[ "$output" == *"To create: demo/demo.conf demo/sub/nested.conf"* ]]
+}
+
+@test "oms: logs with its own tag" {
+    local log="${BATS_TEST_TMPDIR}/oms.log"
+    OM_LOG_FILE="$log" run "$OMS" <<<'4'
+    grep -q "\[INFO\] \[oms\] OmShell $(om_module_version oms) started (launched by: standalone)" "$log"
+}
+
+@test "oms: fails with INCOMPATIBLE without the shared library or with an old one" {
+    local copy="${BATS_TEST_TMPDIR}/lonely/oms" fake="${BATS_TEST_TMPDIR}/old-lib"
+    mkdir -p "$copy" "$fake"
+    cp -r "${OM_TEST_ROOT}/modules/oms/." "$copy/"
 
     run "$copy/main.sh" --version
     [ "$status" -eq 3 ]
     [[ "$output" == *"OM shared library not found"* ]]
 
-    OM_LIB_DIR="${OM_TEST_ROOT}/core/lib" run "$copy/main.sh" --version
-    [ "$status" -eq 0 ]
+    printf '# an old shared layer\n' >"${fake}/shared.sh"
+    OM_LIB_DIR="$fake" run "$copy/main.sh" --version
+    [ "$status" -eq 3 ]
+    [[ "$output" == *"too old"* ]]
 }

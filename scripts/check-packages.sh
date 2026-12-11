@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/check-packages.sh — checks that every package OMI installs exists
-# in the official Arch repositories (core, extra, multilib).
+# scripts/check-packages.sh — checks that every package OMI and OMS install
+# exists in the official Arch repositories (core, extra, multilib).
 # Packages listed only by distributions with their own repositories
 # (distro.conf: pacstrap_keyring=host, e.g. CachyOS) cannot be checked here
 # and are reported as UNCHECKED without failing.
@@ -8,8 +8,9 @@
 # Usage: scripts/check-packages.sh
 #
 # Sources: modules/omi/distros/*/packages/*.list, the values of
-# modules/omi/distros/*/packages/extras.conf and
-# modules/omi/environments/*/packages.list.
+# modules/omi/distros/*/packages/extras.conf,
+# modules/omi/environments/*/packages.list and
+# modules/oms/environments/*/packages/*.list.
 
 set -Euo pipefail
 
@@ -52,7 +53,8 @@ official_for() {
     printf '1'
 }
 
-for list in "${omi}"/distros/*/packages/*.list "${omi}"/environments/*/packages.list; do
+for list in "${omi}"/distros/*/packages/*.list "${omi}"/environments/*/packages.list \
+    "${root}"/modules/oms/environments/*/packages/*.list; do
     [[ -f "$list" ]] || continue
     official="$(official_for "$list")"
     while IFS= read -r line || [[ -n "$line" ]]; do

@@ -6,18 +6,23 @@ Linux-based systems. It coordinates two independent modules:
 - **OMI (OmInstaller)** — operating system installation.
 - **OMS (OmShell)** — desktop environment and system customization.
 
-> **Status: Phase 2 — OMI complete in simulation.** OM Core is complete. OMI has
-> a wizard, an installation plan and an installation engine for Arch Linux and
-> CachyOS (Minimal, KDE Plasma or Sway) that is tested in simulation. Real installations are experimental (not yet
-> validated in a VM) and require `--experimental-install`; see
-> [docs/omi.md](docs/omi.md). OMS is still a placeholder.
+> **Status: Phase 3 — OMS Core.**
+>
+> - **OM Core** is complete.
+> - **OMI** has a wizard, an installation plan and an installation engine for
+>   Arch Linux and CachyOS (Minimal, KDE Plasma or Sway), tested in
+>   simulation. Real installations are experimental (not yet validated in a
+>   VM) and require `--experimental-install`; see [docs/omi.md](docs/omi.md).
+> - **OMS** has its foundation: detection, settings, components, package
+>   management and configuration deployment. The environments themselves
+>   arrive in phase 4; see [docs/oms.md](docs/oms.md).
 
 ## Requirements
 
 - Bash 4.4 or newer
 - GNU coreutils (`readlink -f`, `stty`)
 
-OMI also needs `openssl`. For development you also need `shellcheck` and `bats`
+OMI also needs `openssl`; OMS needs `pacman`. For development you also need `shellcheck` and `bats`
 (`sudo pacman -S shellcheck bats`).
 
 ## Usage
@@ -35,7 +40,7 @@ Each module also runs on its own:
 
 ```bash
 modules/omi/main.sh
-modules/oms/main.sh --version
+modules/oms/main.sh status
 ```
 
 ## Configuration
@@ -79,5 +84,5 @@ docs/                 documentation
 ```
 
 Read [docs/architecture.md](docs/architecture.md) for the design, the module
-manifest and the Core ↔ module contract, and [docs/omi.md](docs/omi.md) for the
-installer.
+manifest and the Core ↔ module contract, [docs/omi.md](docs/omi.md) for the
+installer and [docs/oms.md](docs/oms.md) for OmShell.

@@ -5,6 +5,30 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.1] — OMS Core (phase 3)
+
+### Added
+
+- OMS 0.2.0 replaces the placeholder with the OmShell foundation:
+  - system overview: distribution, package manager, session, running and
+    installed environments (`status` command and screen)
+  - user settings in `~/.config/om/oms.conf`
+  - component registry: data-only directories with metadata, required and
+    optional package lists, and configuration files
+  - inspect and apply: the state is computed from the system; apply installs
+    only missing packages and deploys only differing files, with backups;
+    it is idempotent and supports `--dry-run`
+  - environments declared: Hyprland and Niri (compositor packages only) and
+    Umbriel (not defined yet)
+- Core: `om::pkg::read_list`, shared by OMI and OMS.
+- `docs/oms.md`.
+
+### Changed
+
+- OMS requires pacman and an Arch-based system (`compatible_envs=arch`).
+- OMI 0.7.1 reads package lists through the shared `om::pkg::read_list`.
+- Tests always run with fake `pacman` and `sudo` first in `PATH`.
+
 ## [0.5.0] — Shared layer for OMS (phase 3.1)
 
 ### Added
