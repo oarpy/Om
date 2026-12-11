@@ -37,7 +37,8 @@ om_test_env() {
     export OM_TEST_INSTALLED="" OM_TEST_REPO="*"
     unset OM_TEST_PACMAN_LOG
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
-        OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
+        OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE \
+        OM_RELEASE_URL OM_INSTALL_ROOT OM_SYS_EUID SOURCE_DATE_EPOCH
     mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
 }
 
@@ -56,6 +57,39 @@ om_load_core_with_fixtures() {
     om::config::load
     om::ui::init never
     om::env::detect
+}
+
+# om_release_project <dir> — a maintainer's checkout to build releases from:
+# a copy of this source tree as its own git repository, with a throwaway
+# release key. The real tree and the project's real key are never used.
+#   OM_TEST_PROJECT   the copy (<dir>/project)
+#   OM_TEST_KEY       the private key, outside the copy
+om_release_project() {
+    local base="$1" file
+
+    export OM_TEST_PROJECT="${base}/project" OM_TEST_KEY="${base}/release.key"
+    export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
+    export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+    mkdir -p "${OM_TEST_PROJECT}/shared/keys"
+    while IFS= read -r -d '' file; do
+        [[ -e "${OM_TEST_ROOT}/${file}" || -L "${OM_TEST_ROOT}/${file}" ]] && printf '%s\0' "$file"
+    done < <(git -C "$OM_TEST_ROOT" ls-files -z --cached --others --exclude-standard) \
+        | tar -C "$OM_TEST_ROOT" --null --files-from - --create --file - \
+        | tar -C "$OM_TEST_PROJECT" --extract --file -
+    openssl genpkey -algorithm ed25519 -out "$OM_TEST_KEY" 2>/dev/null
+    openssl pkey -in "$OM_TEST_KEY" -pubout -out "${OM_TEST_PROJECT}/shared/keys/release.pub"
+    git -C "$OM_TEST_PROJECT" init --quiet
+    git -C "$OM_TEST_PROJECT" add --all
+    git -C "$OM_TEST_PROJECT" commit --quiet -m "source tree"
+}
+
+# om_release_build <version> <output_dir> — commits <version> in the test
+# project and builds it, signed with the test key.
+om_release_build() {
+    printf '%s\n' "$1" >"${OM_TEST_PROJECT}/VERSION"
+    printf '\n## [%s]\n' "$1" >>"${OM_TEST_PROJECT}/CHANGELOG.md"
+    git -C "$OM_TEST_PROJECT" commit --quiet --all -m "release $1"
+    "${OM_TEST_PROJECT}/scripts/build.sh" --key "$OM_TEST_KEY" --output "$2"
 }
 
 # Prints a module's version from its manifest.

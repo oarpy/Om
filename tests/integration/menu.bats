@@ -58,11 +58,13 @@ count() {
     [ "$status" -eq 0 ]
 }
 
-@test "menu: Update OM explains it is not available yet" {
+@test "menu: Update OM explains that a source tree is not an installed release" {
     run "$OM" <<<$'3\n4'
     [ "$status" -eq 0 ]
     [[ "$output" == *"[Update OM]"* ]]
+    [[ "$output" == *"was not installed from a release"* ]]
     [[ "$output" == *"Installed version: $(cat "${OM_TEST_ROOT}/VERSION")"* ]]
+    [ "$(count '== OM ECOSYSTEM ==')" -eq 2 ]
 }
 
 @test "menu: a failing module does not terminate OM" {

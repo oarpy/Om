@@ -1,0 +1,142 @@
+# Developing and releasing OM
+
+## Tools
+
+| Tool | Needed for |
+|---|---|
+| `bash` 4.4+, GNU coreutils | running OM |
+| `shellcheck`, `bats` 1.5+ | `make lint`, `make test` |
+| `git`, GNU `tar`, `gzip`, `openssl` | `make build` and the release tests |
+| `go`, Qt's `qmllint`, `jq` | `make shell-check` (the Oms shell and omctl) |
+| `pacman` | `make check-packages` |
+
+```bash
+sudo pacman -S --needed shellcheck bats go jq
+```
+
+## Everyday commands
+
+| Command | What it does |
+|---|---|
+| `make run` | start OM from the source tree |
+| `make lint` | `bash -n` and ShellCheck on every shell source |
+| `make test` | the bats suites: `tests/core`, `omi`, `oms`, `integration` |
+| `make check` | lint and test |
+| `make shell-check` | build, vet and test the Oms shell backend and omctl |
+| `make check-packages` | check that the packages OM installs exist |
+| `make build` | build an unsigned release into `dist/` |
+
+`scripts/test.sh tests/core/release.bats` runs one file.
+
+## Rules the tests enforce
+
+- OMI and OMS never reference each other, and modules use only the shared
+  layer (`core/lib`, `core/tui`). See `tests/integration/independence.bats`.
+- No test touches the host: every test runs with its own `HOME`, and
+  `pacman`, `sudo`, `curl`, `go` and `lsblk` are replaced by test doubles
+  in `tests/fixtures`. Installing and updating OM are tested below a
+  staging root (`OM_INSTALL_ROOT`).
+- Commands that change the system go through `om::exec::run`, so they are
+  logged and can be shown with a dry run instead of executed.
+
+Conventions for Bash, the TUI and error handling are in
+[architecture.md](architecture.md) and in `CLAUDE.md`.
+
+## Versions
+
+- `VERSION` holds OM's version, `MAJOR.MINOR.PATCH`. It is the version of
+  a release.
+- Each module has its own version in its `module.conf`, and the Oms shell
+  and omctl have theirs (`modules/oms/shell/version`,
+  `modules/oms/omctl/VERSION`). They change only when that part changes.
+- `CHANGELOG.md` must have a `## [<version>]` section for the version in
+  `VERSION`; a build is refused without it.
+
+## Releasing
+
+### Once: create the release key
+
+OM's releases are signed with an Ed25519 key. Its public half is part of
+the repository; its private half must never be.
+
+1. Create the private key outside the repository. OpenSSL asks for a
+   passphrase to encrypt it:
+
+   ```bash
+   openssl genpkey -algorithm ed25519 -aes-256-cbc -out ~/om-release.key
+   ```
+
+2. Write its public half into the repository and commit it:
+
+   ```bash
+   mkdir -p shared/keys && openssl pkey -in ~/om-release.key -pubout -out shared/keys/release.pub
+   ```
+
+Keep the private key and its passphrase somewhere safe and backed up.
+Every installed OM accepts only updates signed with it:
+
+- If the key is lost, no installed copy can be updated; users have to
+  install again with an installer that carries a new key.
+- To replace the key, publish one release signed with the old key that
+  carries the new `shared/keys/release.pub`, and sign later releases with
+  the new key. A copy that skips that release has to be installed again.
+
+`scripts/build.sh` refuses a signing key that is inside the repository,
+and refuses to sign when the key is not the private half of
+`shared/keys/release.pub`.
+
+### Each release
+
+1. Set the new version in `VERSION` and move the entries of
+   `## [Unreleased]` in `CHANGELOG.md` under `## [<version>]`.
+2. Run `make check` and `make shell-check`.
+3. Commit. A release is built only from a tree without uncommitted
+   changes.
+4. Build and sign:
+
+   ```bash
+   scripts/build.sh --key ~/om-release.key
+   ```
+
+5. Publish the contents of `dist/`:
+
+   | File | Publish as |
+   |---|---|
+   | `om-<version>.tar.gz` | `<release_url>/om-<version>.tar.gz` |
+   | `release.conf` | `<release_url>/release.conf` |
+   | `release.conf.sig` | `<release_url>/release.conf.sig` |
+   | `install.sh` | `https://install.oarpy.com/om` |
+
+   `<release_url>` is the `release_url` setting in `config/defaults.conf`.
+   Upload the archive before the manifest, so the manifest never names an
+   archive that is not there yet. Keep the archives of earlier releases.
+
+6. Tag the commit (`git tag v<version>`).
+
+### What a build contains
+
+- `om-<version>.tar.gz` holds the tracked files under the paths listed in
+  `core/release/contents.list`, inside one directory `om-<version>/`.
+  Tests, scripts and the `Makefile` are not part of a release.
+- The archive is reproducible: owner, permissions, order and timestamps
+  are normalized, so the same commit gives the same bytes on any machine.
+  Its timestamp is the commit's, or `SOURCE_DATE_EPOCH` when set.
+- `release.conf` is the manifest: format, version, archive name and the
+  archive's SHA-256. Only the manifest is signed.
+- `install.sh` is `bootstrap/install.sh` with the release key written into
+  it. The copy in the repository has no key and refuses to run.
+
+How these files are verified on the user's side is described in
+[architecture.md](architecture.md#what-makes-a-release-trusted).
+
+### Not decided yet
+
+- **Hosting.** `https://install.oarpy.com/om` comes from `CLAUDE.md`;
+  `https://install.oarpy.com/releases/om` for the releases is this
+  repository's default and can be changed in `config/defaults.conf` and
+  `bootstrap/install.sh` (a test checks that both agree). Nothing has been
+  uploaded.
+- **License.** The repository has no top-level `LICENSE`. The Oms shell
+  and omctl are AGPL-3.0 and a release contains them, with their `LICENSE`
+  and `NOTICE` files. `contents.list` already includes a top-level
+  `LICENSE`, so it ships as soon as it exists.

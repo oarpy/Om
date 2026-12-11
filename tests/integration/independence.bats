@@ -33,6 +33,15 @@ isolated_tree() {
     [ "$status" -eq 1 ]
 }
 
+@test "independence: installing and updating OM belongs to Core alone" {
+    run grep -rnE 'core/release|om::release::|bootstrap/' "${OM_TEST_ROOT}/modules" \
+        --include='*.sh' --include='*.conf'
+    [ "$status" -eq 1 ]
+    # The remote installer knows nothing about the modules.
+    run grep -niE '\b(omi|oms)\b|modules/' "${OM_TEST_ROOT}/bootstrap/install.sh"
+    [ "$status" -eq 1 ]
+}
+
 @test "independence: OMI runs with only the shared layer and itself" {
     local tree
     tree="$(isolated_tree omi)"

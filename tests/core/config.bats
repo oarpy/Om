@@ -15,7 +15,20 @@ setup() {
     [ "$(om::config::get color)" = "never" ] # OM_COLOR=never from the test env
     [ "$(om::config::get log_file)" = "${XDG_DATA_HOME}/om/logs/om.log" ]
     [ "$(om::config::get module_paths)" = "${OM_ROOT}/modules:${XDG_DATA_HOME}/om/modules" ]
+    [ "$(om::config::get release_url)" = "https://install.oarpy.com/releases/om" ]
     [ "${#OM_CONFIG_WARNINGS[@]}" -eq 0 ]
+}
+
+@test "config: the release URL must be https and have no trailing slash" {
+    OM_RELEASE_URL="https://mirror.example.invalid/om" om::config::load
+    [ "$(om::config::get release_url)" = "https://mirror.example.invalid/om" ]
+
+    local bad
+    for bad in "http://mirror.example.invalid/om" "https://mirror.example.invalid/om/" "file:///srv/om"; do
+        OM_RELEASE_URL="$bad" om::config::load
+        [ "$(om::config::get release_url)" = "https://install.oarpy.com/releases/om" ]
+        [ "${#OM_CONFIG_WARNINGS[@]}" -eq 1 ]
+    done
 }
 
 @test "config: system < user < environment precedence" {

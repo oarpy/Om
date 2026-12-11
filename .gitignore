@@ -5,3 +5,6 @@
 
 # Local test artifacts
 /tmp/
+
+# Release builds (scripts/build.sh)
+/dist/

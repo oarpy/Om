@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # core/tui/main-menu.sh — OM's main menu, built from the module registry.
-# Requires: Bash >= 4.4, core/lib/shared.sh, core/registry.sh, core/dispatcher.sh.
+# Requires: Bash >= 4.4, core/lib/shared.sh, core/registry.sh, core/dispatcher.sh,
+#           core/release/commands.sh.
 #
 # The menu has no knowledge of specific modules: every registered module is
 # listed (incompatible ones are shown disabled with their reason), followed by
@@ -34,15 +35,6 @@ om::menu::report_exit() {
                 "$(om::log::file)"
             ;;
     esac
-}
-
-om::menu::update_om() {
-    om::log::info "update requested (not available yet)"
-    om::ui::message "Update OM" \
-        "Updating OM is not available yet." \
-        "It will be provided by the release and update system (roadmap phase 6)." \
-        "" \
-        "Installed version: ${OM_VERSION}"
 }
 
 om::menu::run() {
@@ -84,7 +76,8 @@ om::menu::run() {
         if (( choice == action_exit )); then
             break
         elif (( choice == action_update )); then
-            om::menu::update_om
+            om::log::info "update requested from the menu"
+            om::release::menu_update
             continue
         fi
 

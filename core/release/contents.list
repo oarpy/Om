@@ -1,0 +1,13 @@
+# What a release of OM contains: top-level paths of the source tree, one per
+# line. A path that does not exist is skipped. Development files (tests,
+# scripts, Makefile) are not part of a release.
+om
+VERSION
+LICENSE
+README.md
+CHANGELOG.md
+config
+core
+docs
+modules
+shared

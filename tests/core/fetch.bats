@@ -127,3 +127,80 @@ make_repo() {
     run om::fetch::git_checkout "git@example.invalid:demo.git" "$FIRST" "${BATS_TEST_TMPDIR}/x"
     [ "$status" -eq 2 ]
 }
+
+# --- signatures --------------------------------------------------------------
+
+# Creates an Ed25519 key pair and a signed file to serve.
+make_signed() {
+    KEY="${BATS_TEST_TMPDIR}/signing.key"
+    PUB="${BATS_TEST_TMPDIR}/signing.pub"
+    openssl genpkey -algorithm ed25519 -out "$KEY" 2>/dev/null
+    openssl pkey -in "$KEY" -pubout -out "$PUB"
+    printf 'version=1.0.0\n' >"${OM_TEST_DOWNLOADS}/manifest"
+    openssl pkeyutl -sign -inkey "$KEY" -rawin -in "${OM_TEST_DOWNLOADS}/manifest" \
+        -out "${OM_TEST_DOWNLOADS}/manifest.sig"
+}
+
+@test "fetch: only an Ed25519 public key is accepted as a key" {
+    make_signed
+    om::fetch::valid_pubkey "$PUB"
+
+    local other="${BATS_TEST_TMPDIR}/other.pub"
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null \
+        | openssl pkey -pubout -out "$other"
+    run om::fetch::valid_pubkey "$other"
+    [ "$status" -eq 1 ]
+
+    { cat "$PUB"; printf 'extra\n'; } >"$other"
+    run om::fetch::valid_pubkey "$other"
+    [ "$status" -eq 1 ]
+    run om::fetch::valid_pubkey "$KEY"
+    [ "$status" -eq 1 ]
+    run om::fetch::valid_pubkey "${BATS_TEST_TMPDIR}/missing"
+    [ "$status" -eq 1 ]
+}
+
+@test "fetch: a signature verifies the exact bytes that were signed" {
+    make_signed
+    om::fetch::verify_signature "${OM_TEST_DOWNLOADS}/manifest" "${OM_TEST_DOWNLOADS}/manifest.sig" "$PUB"
+
+    printf 'version=9.9.9\n' >"${OM_TEST_DOWNLOADS}/manifest"
+    run om::fetch::verify_signature "${OM_TEST_DOWNLOADS}/manifest" "${OM_TEST_DOWNLOADS}/manifest.sig" "$PUB"
+    [ "$status" -eq 1 ]
+    run om::fetch::verify_signature "${OM_TEST_DOWNLOADS}/manifest" "${OM_TEST_DOWNLOADS}/manifest.sig" "$KEY"
+    [ "$status" -eq 2 ]
+}
+
+@test "fetch: a signed download is kept only when its signature verifies" {
+    make_signed
+    om::fetch::download_signed "https://example.invalid/releases/manifest" "$PUB" "$DEST"
+    [ "$(cat "$DEST")" = "version=1.0.0" ]
+    [ ! -e "${DEST}.sig" ]
+    grep -q "verified the signature of https://example.invalid/releases/manifest" "${BATS_TEST_TMPDIR}/om.log"
+
+    # Signed by someone else.
+    local key="${BATS_TEST_TMPDIR}/intruder.key"
+    openssl genpkey -algorithm ed25519 -out "$key" 2>/dev/null
+    openssl pkeyutl -sign -inkey "$key" -rawin -in "${OM_TEST_DOWNLOADS}/manifest" \
+        -out "${OM_TEST_DOWNLOADS}/manifest.sig"
+    rm -f "$DEST"
+    run om::fetch::download_signed "https://example.invalid/releases/manifest" "$PUB" "$DEST"
+    [ "$status" -eq 1 ]
+    [ ! -e "$DEST" ]
+    [ ! -e "${DEST}.sig" ]
+
+    # No signature published.
+    rm -f "${OM_TEST_DOWNLOADS}/manifest.sig"
+    run om::fetch::download_signed "https://example.invalid/releases/manifest" "$PUB" "$DEST"
+    [ "$status" -eq 1 ]
+    [ ! -e "$DEST" ]
+}
+
+@test "fetch: a signed download needs an https URL and a key before anything is fetched" {
+    make_signed
+    run om::fetch::download_signed "http://example.invalid/manifest" "$PUB" "$DEST"
+    [ "$status" -eq 2 ]
+    run om::fetch::download_signed "https://example.invalid/manifest" "${BATS_TEST_TMPDIR}/missing.pub" "$DEST"
+    [ "$status" -eq 2 ]
+    [ ! -s "$OM_TEST_CURL_LOG" ]
+}

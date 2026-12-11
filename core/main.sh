@@ -23,6 +23,18 @@ source "${OM_ROOT}/core/environment.sh" || return 1
 source "${OM_ROOT}/core/registry.sh" || return 1
 # shellcheck source=core/dispatcher.sh
 source "${OM_ROOT}/core/dispatcher.sh" || return 1
+# shellcheck source=core/release/layout.sh
+source "${OM_ROOT}/core/release/layout.sh" || return 1
+# shellcheck source=core/release/manifest.sh
+source "${OM_ROOT}/core/release/manifest.sh" || return 1
+# shellcheck source=core/release/archive.sh
+source "${OM_ROOT}/core/release/archive.sh" || return 1
+# shellcheck source=core/release/install.sh
+source "${OM_ROOT}/core/release/install.sh" || return 1
+# shellcheck source=core/release/update.sh
+source "${OM_ROOT}/core/release/update.sh" || return 1
+# shellcheck source=core/release/commands.sh
+source "${OM_ROOT}/core/release/commands.sh" || return 1
 # shellcheck source=core/tui/main-menu.sh
 source "${OM_ROOT}/core/tui/main-menu.sh" || return 1
 
@@ -42,6 +54,19 @@ Commands:
   help              show this help
   version           show the OM version
 
+OM itself:
+  install           install this copy of OM on the system (/opt/om, /usr/bin/om)
+      --dry-run     show what would be done
+  update            install the newest published release
+      --check       only say whether there is one
+      --yes         do not ask for confirmation
+  rollback          return to the release that was installed before
+      --yes         do not ask for confirmation
+  uninstall         remove OM from the system; your settings are kept
+      --purge       also remove /etc/om and /var/lib/om
+      --yes         do not ask for confirmation
+      --dry-run     show what would be done
+
 Options:
   -h, --help        same as `help`
   -V, --version     same as `version`
@@ -52,6 +77,8 @@ Environment:
   OM_MODULE_PATHS   colon-separated module directories
   OM_COLOR          auto | always | never (NO_COLOR is honored)
   OM_UI_PLAIN=1     force the line-based interface
+  OM_RELEASE_URL    where releases are published (https)
+  OM_INSTALL_ROOT   install below this directory instead of /
 EOF
 }
 
@@ -163,6 +190,7 @@ om::main() {
                 return "$OM_EXIT_USAGE"
             fi
             ;;
+        install | update | rollback | uninstall) ;;
         *)
             om::error::print "unknown command: '${command}'"
             om::main::usage >&2
@@ -178,5 +206,6 @@ om::main() {
         menu) om::menu::run ;;
         list) om::main::cmd_list ;;
         run) om::dispatcher::run "$@" ;;
+        *) om::release::command "$command" "$@" ;;
     esac
 }

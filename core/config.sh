@@ -6,7 +6,8 @@
 #   1. ${OM_ROOT}/config/defaults.conf            (required, ships with OM)
 #   2. ${OM_SYSTEM_CONFIG_DIR:-/etc/om}/om.conf   (optional, system-wide)
 #   3. ${XDG_CONFIG_HOME:-~/.config}/om/om.conf   (optional, per user)
-#   4. Environment: OM_LOG_LEVEL, OM_LOG_FILE, OM_MODULE_PATHS, OM_COLOR
+#   4. Environment: OM_LOG_LEVEL, OM_LOG_FILE, OM_MODULE_PATHS, OM_COLOR,
+#      OM_RELEASE_URL
 #
 # Files are parsed with om::kv::parse (never sourced). Only known keys are
 # accepted; unknown keys or invalid values are ignored and reported as
@@ -25,7 +26,7 @@ __OM_CORE_CONFIG_LOADED=1
 
 declare -gA OM_CONFIG=()
 declare -ga OM_CONFIG_WARNINGS=()
-declare -gra OM_CONFIG_KEYS=(log_level log_file module_paths color)
+declare -gra OM_CONFIG_KEYS=(log_level log_file module_paths color release_url)
 
 om::config::is_known_key() {
     local key="$1" known
@@ -42,6 +43,7 @@ om::config::validate() {
         color) om::validate::color_mode "$value" ;;
         log_file) [[ -n "$value" && "$value" == /* ]] ;;
         module_paths) [[ -n "$value" ]] ;;
+        release_url) om::fetch::valid_url "$value" && [[ "$value" != */ ]] ;;
         *) return 1 ;;
     esac
 }
@@ -128,6 +130,7 @@ om::config::load() {
         [log_file]="${OM_LOG_FILE:-}"
         [module_paths]="${OM_MODULE_PATHS:-}"
         [color]="${OM_COLOR:-}"
+        [release_url]="${OM_RELEASE_URL:-}"
     )
     for key in "${!env_overrides[@]}"; do
         if [[ -n "${env_overrides[$key]}" ]]; then

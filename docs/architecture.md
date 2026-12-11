@@ -1,6 +1,7 @@
 # OM Core architecture
 
-This document describes the architecture implemented in **Phase 1 (OM Core)**.
+This document describes the architecture of **OM Core**: the application,
+the shared layer the modules use, and how OM installs and updates itself.
 `CLAUDE.md` holds the long-term vision and the target architecture.
 
 ## Layers
@@ -12,6 +13,7 @@ om (executable)
       ├── core/environment.sh  host detection (distro, live ISO, root)
       ├── core/registry.sh ── module discovery + metadata
       ├── core/dispatcher.sh  launches modules as child processes
+      ├── core/release/ ───── OM's own life cycle: install, update, rollback, uninstall
       └── core/tui/main-menu.sh  main menu built from the registry
 
 Shared layer (core/lib/shared.sh), used by Core and by every module:
@@ -23,7 +25,7 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
  ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
  ├── core/lib/filesystem.sh  idempotent file deployment with backups
- ├── core/lib/fetch.sh       verified downloads (SHA-256) and pinned git checkouts
+ ├── core/lib/fetch.sh       verified downloads (SHA-256, Ed25519 signatures) and pinned git checkouts
  └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
 
 modules/omi  ──┐
@@ -33,11 +35,13 @@ modules/oms  ──┴── depend only on the shared layer, never on each othe
 Dependency rules:
 
 - Core internals (`config`, `environment`, `registry`, `dispatcher`, `main`,
-  `main-menu`) are private to OM Core. Modules must not use them.
+  `main-menu`, `release/`) are private to OM Core. Modules must not use them.
 - Modules depend only on the **shared layer** (`core/lib` + `core/tui`), loaded
   through `core/lib/shared.sh`.
 - OMI and OMS never reference each other. `tests/integration/independence.bats`
   enforces both rules.
+- `bootstrap/install.sh` stands alone: it is piped into Bash before OM is on
+  the machine, so it sources nothing and knows nothing about the modules.
 
 ## Startup sequence
 
@@ -51,7 +55,8 @@ Dependency rules:
    - opens the log
    - detects the environment
    - discovers the modules
-4. The command runs: the main menu, `list`, or `run <id>`.
+4. The command runs: the main menu, `list`, `run <id>`, or one of OM's own
+   commands (`install`, `update`, `rollback`, `uninstall`).
 
 ## Configuration
 
@@ -62,7 +67,7 @@ Configuration layers are applied in order, and later layers win:
 | Defaults (required) | `${OM_ROOT}/config/defaults.conf` |
 | System | `/etc/om/om.conf` (`OM_SYSTEM_CONFIG_DIR` overrides the directory) |
 | User | `${XDG_CONFIG_HOME:-~/.config}/om/om.conf` |
-| Environment | `OM_LOG_LEVEL`, `OM_LOG_FILE`, `OM_MODULE_PATHS`, `OM_COLOR` |
+| Environment | `OM_LOG_LEVEL`, `OM_LOG_FILE`, `OM_MODULE_PATHS`, `OM_COLOR`, `OM_RELEASE_URL` |
 
 | Key | Values | Default |
 |---|---|---|
@@ -70,6 +75,7 @@ Configuration layers are applied in order, and later layers win:
 | `log_file` | absolute path | `${XDG_DATA_HOME}/om/logs/om.log` |
 | `module_paths` | colon-separated directories | `${OM_ROOT}/modules:${XDG_DATA_HOME}/om/modules` |
 | `color` | `auto`, `always`, `never` | `auto` |
+| `release_url` | https URL without a trailing slash | `https://install.oarpy.com/releases/om` |
 
 Files are parsed by `om::kv::parse`. They are never sourced or evaluated.
 Unknown keys and invalid values are ignored and logged as warnings. A
@@ -199,6 +205,11 @@ what it fetches:
 - `om::fetch::git_checkout <url> <commit> <dir>` clones or fetches and
   detaches at a full 40-character commit id, then checks `HEAD`. It refuses
   a directory that is not a checkout of that URL.
+- `om::fetch::download_signed <url> <pubkey> <dest>` is for a small file
+  whose content cannot be known in advance, such as "the newest release".
+  It also downloads `<url>.sig` and deletes the file unless that is its
+  Ed25519 signature by the given public key. Only an Ed25519 key in PEM is
+  accepted as a key.
 
 Branch names, tags and "latest" URLs are never accepted as pins.
 
@@ -246,15 +257,78 @@ driven by piping keys while forcing `OM_UI_INTERACTIVE=1`; see
 - While a module runs, OM keeps its `INT` handler but ignores the signal, so
   `Ctrl+C` stops only the module. OM then receives exit code `130`.
 
+## Releases: installing and updating OM
+
+`core/release/` is the part of Core that manages OM itself. It is split by
+responsibility:
+
+| File | Responsibility |
+|---|---|
+| `layout.sh` | where an installed OM lives and what is installed there |
+| `manifest.sh` | the manifest of a published release; version comparison |
+| `archive.sh` | packing, checking and unpacking a release archive |
+| `install.sh` | installing a release, activating it, rollback, uninstall |
+| `update.sh` | finding the newest published release and installing it |
+| `commands.sh` | the command line and the menu's *Update OM* |
+| `contents.list` | the top-level paths that make up a release |
+
+### Installed layout
+
+```text
+/opt/om/releases/<version>/              one directory per installed release
+/opt/om/current  -> releases/<version>   the release `om` runs
+/opt/om/previous -> releases/<version>   the one before it, for rollback
+/usr/bin/om      -> ../../opt/om/current/om
+/etc/om/                                 system configuration; never overwritten
+```
+
+- A release is unpacked next to the others and becomes active by renaming
+  one symbolic link, so `om` always resolves to a complete release.
+- The release it replaces stays installed; older ones are removed.
+- The state of an installation is read from this layout. There is no
+  install database that could disagree with it.
+- Only release directories are removed, one by one and by name. The
+  directories that hold them are removed only when empty, so a file OM did
+  not put there is never deleted.
+- Commands that change the layout go through `om::exec::run`, with `sudo`
+  unless OM runs as root. `OM_INSTALL_ROOT=<dir>` moves the whole layout
+  below a staging directory, where no privileges are needed; packaging and
+  the tests use it.
+
+### What makes a release trusted
+
+A published release is three files under `release_url`:
+
+```text
+release.conf         format, version, archive name, SHA-256 of the archive
+release.conf.sig     Ed25519 signature of release.conf
+om-<version>.tar.gz  the archive
+```
+
+1. The manifest is accepted only if `release.conf.sig` is its signature by
+   the release key. The public half of that key ships inside OM
+   (`shared/keys/release.pub`) and inside the published installer.
+2. The archive is accepted only if it has the SHA-256 the manifest gives.
+3. The archive is unpacked only if it holds nothing but regular files and
+   directories below `om-<version>/`.
+4. `om update` installs a release only if its version is newer than the
+   installed one, so an old signed release cannot be replayed.
+
+`release_url` can be changed by configuration; the key cannot. Pointing OM
+at another server therefore cannot make it install something the
+maintainers did not sign. A copy of OM without the key cannot update itself.
+
+`docs/installation.md` describes these commands for users and
+`docs/development.md` how a release is built and signed.
+
 ## Filesystem
 
-| Path | Use in Phase 1 |
+| Path | Use |
 |---|---|
-| `${OM_ROOT}` | source tree or `/opt/om` |
+| `${OM_ROOT}` | source tree, or `/opt/om/releases/<version>` when installed |
+| `/usr/bin/om` | link to the active release's executable |
 | `/etc/om/om.conf` | optional system configuration |
+| `/var/lib/om/` | reserved for system state; nothing is stored there yet |
 | `~/.config/om/om.conf` | optional user configuration |
 | `~/.local/share/om/logs/om.log` | log file (created with umask 077) |
 | `~/.local/share/om/modules/` | optional user-installed modules |
-
-The installer and updater (`bootstrap/`, `/usr/bin/om`, `/var/lib/om`) belong
-to Phase 6.

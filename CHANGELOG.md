@@ -5,6 +5,47 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.7.0] — Distribution and releases (phase 6)
+
+### Added
+
+- **Releases** (`scripts/build.sh`, `make build`): a reproducible archive
+  `om-<version>.tar.gz` of the files in `core/release/contents.list`, a
+  manifest `release.conf` with its SHA-256, and, with `--key`, the
+  manifest's Ed25519 signature and the installer carrying the release key.
+  A build is refused when `CHANGELOG.md` has no section for the version or
+  the tree has uncommitted changes.
+- **Remote installer** (`bootstrap/install.sh`, published as
+  `https://install.oarpy.com/om`): checks the system, verifies the
+  manifest's signature and the archive's checksum, and hands over to
+  `om install`. A copy without the release key refuses to run.
+- **`om install`**: installs the running tree as
+  `/opt/om/releases/<version>`, with `/opt/om/current` and `/usr/bin/om`
+  pointing to it. `--dry-run` shows the commands.
+- **`om update`** and the menu's *Update OM*: install the newest published
+  release after verifying it; `--check` only reports. The release it
+  replaces stays installed.
+- **`om rollback`**: returns to the release that was installed before.
+- **`om uninstall`**: removes OM; `--purge` also removes `/etc/om` and
+  `/var/lib/om`. User settings and data are never removed.
+- Core: `core/release/` (layout, manifest, archive, install, update,
+  commands); `om::fetch::valid_pubkey`, `verify_signature` and
+  `download_signed`; the `release_url` setting (`OM_RELEASE_URL`);
+  `OM_INSTALL_ROOT` to install below a staging directory.
+- `docs/installation.md` and `docs/development.md`.
+
+### Changed
+
+- *Update OM* no longer says it is unavailable: from a source tree it
+  explains that this copy was not installed from a release.
+
+### Not done
+
+- The project has no release key yet, so nothing can be published or
+  updated: see `docs/development.md`.
+- Nothing was installed on a real system or downloaded from the release
+  URL; the tests use a staging root and a local stand-in for the network.
+
 ### Added — the Oms shell and omctl 1.0.0
 
 - **Oms shell 1.0.0** (`modules/oms/shell/`): OM's own desktop shell for
