@@ -1,0 +1,22 @@
+# Tiling profile: stock Sway (Wayland tiling window manager).
+# Sway's default configuration uses foot as terminal and wmenu as launcher.
+sway
+swaybg
+swayidle
+swaylock
+foot
+wmenu
+xdg-desktop-portal-wlr
+polkit
+# Login: greetd with the tuigreet text greeter (see files/etc/greetd)
+greetd
+greetd-tuigreet
+# Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+# Fonts and user folders
+noto-fonts
+noto-fonts-emoji
+xdg-user-dirs

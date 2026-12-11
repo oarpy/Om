@@ -4,8 +4,9 @@ OMI installs a supported Linux distribution through a guided TUI. It is an
 independent module: it needs only OM's shared layer (`core/lib` +
 `core/tui`) and never OMS.
 
-> **Status: phase 2.4.** The wizard builds an installation plan and
-> **Install** runs the installation engine. Simulation is fully covered by
+> **Status: phase 2.5.** The wizard builds an installation plan and
+> **Install** runs the installation engine, with the Minimal, Desktop (KDE
+> Plasma) and Tiling (Sway) profiles. Simulation is fully covered by
 > tests. **Real installations have not been validated on a real machine or
 > VM yet**, so they also require `--experimental-install`.
 
@@ -167,8 +168,33 @@ which is never logged.
 target. It also closes the LUKS volume and reports the step and the
 transcript. The disk may be partially written.
 
-Environment profiles other than **Minimal** are listed but unavailable until
-phase 2.5.
+## Environment profiles
+
+Profiles install **stock** packages from the official repositories, with no
+theming. Customization belongs to OMS.
+
+| Profile | Packages | Login | Services |
+|---|---|---|---|
+| Minimal | none | console | none |
+| Desktop (KDE Plasma) | `plasma-meta`, `konsole`, `dolphin`, PipeWire, Noto fonts, `xdg-user-dirs` | Plasma Login Manager (pulled in by `plasma-meta`) | `plasmalogin.service` |
+| Tiling (Sway) | `sway`, `swaybg`, `swayidle`, `swaylock`, `foot`, `wmenu`, `xdg-desktop-portal-wlr`, `polkit`, `greetd`, `greetd-tuigreet`, PipeWire, Noto fonts, `xdg-user-dirs` | greetd + tuigreet, starting `sway` | `greetd.service` |
+
+A profile is a directory `environments/<id>/` with:
+
+- `environment.conf`: `id`, `name`, `description`, `order`, `available`, and
+  optionally `unavailable_reason` and `services`
+- `packages.list`
+- an optional `files/` tree, copied into the new system with mode 0644 (for
+  example, Tiling ships `files/etc/greetd/config.toml`)
+
+Files in `files/` must never contain secrets.
+
+Graphics drivers beyond what the packages pull in (Mesa) are not installed.
+Proprietary NVIDIA drivers are not handled yet.
+
+`make check-packages` (`scripts/check-packages.sh`) verifies, on an Arch-based
+system, that every package OMI installs exists in `core`, `extra` or
+`multilib`.
 
 ## Plan file
 
@@ -212,7 +238,7 @@ modules/omi/
 ├── tui/                     wizard.sh, summary.sh, confirm-erase.sh, install.sh, steps/<step>.sh
 ├── installation/            engine.sh, helpers.sh and the step files
 ├── distros/<id>/            distro.conf, distro.sh (hooks), packages/
-└── environments/<id>/       environment.conf, packages.list
+└── environments/<id>/       environment.conf, packages.list, files/
 ```
 
 A wizard step is a function `omi::step::<name>` that returns `0` (next),

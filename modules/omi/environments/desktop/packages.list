@@ -1,0 +1,16 @@
+# Desktop profile: stock KDE Plasma on Wayland.
+# plasma-meta brings the whole Plasma desktop, including plasma-login-manager
+# (the login screen, enabled as plasmalogin.service), plasma-nm and the KDE
+# desktop portal.
+plasma-meta
+konsole
+dolphin
+# Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+# Fonts and user folders
+noto-fonts
+noto-fonts-emoji
+xdg-user-dirs

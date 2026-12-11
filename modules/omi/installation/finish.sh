@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
 # modules/omi/installation/finish.sh — environment, distro extras, finalize.
 
+# Copies the profile's files/ tree into the target (mode 0644) and enables
+# its services. Profile files are configuration, never secrets.
 omi::install::step::environment() {
-    local -a services=()
+    local environment files_dir file relative content
+    local -a services=() files=()
 
-    omi::catalog::split "$(omi::catalog::env "$(omi::plan::get environment)" services)" services
+    environment="$(omi::plan::get environment)"
+    files_dir="${OMI_DIR}/environments/${environment}/files"
+
+    if [[ -d "$files_dir" ]]; then
+        mapfile -t files < <(cd -- "$files_dir" && find . -type f | sort)
+    fi
+    for file in "${files[@]}"; do
+        relative="${file#./}"
+        if ! om::validate::relative_path "$relative"; then
+            om::log::error "environment: unsafe file path '${relative}' in ${files_dir}"
+            return 1
+        fi
+        content="$(<"${files_dir}/${relative}")"
+        omi::install::write_file "/${relative}" 0644 "${content}"$'\n' || return 1
+    done
+
+    omi::catalog::split "$(omi::catalog::env "$environment" services)" services
     if (( ${#services[@]} == 0 )); then
         printf 'No services to enable for this environment.\n'
         return 0

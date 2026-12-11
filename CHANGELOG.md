@@ -5,6 +5,19 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added — OMI 0.5.0, environment profiles (phase 2.5)
+
+- **Desktop (KDE Plasma)**: `plasma-meta` with Konsole and Dolphin,
+  PipeWire, Noto fonts; login through Plasma Login Manager
+  (`plasmalogin.service`), which `plasma-meta` 6.8 brings instead of SDDM.
+- **Tiling (Sway)**: stock Sway with foot, wmenu, swaybg/swayidle/swaylock,
+  the wlroots portal and polkit; login through greetd with tuigreet
+  (`greetd.service`).
+- Profiles can ship a `files/` tree that the installer copies into the new
+  system (non-secret configuration such as `/etc/greetd/config.toml`).
+- `scripts/check-packages.sh` (`make check-packages`) checks that every
+  package OMI installs exists in the official repositories.
+
 ## [0.4.0] — OMI installation engine (phase 2.4)
 
 ### Added
