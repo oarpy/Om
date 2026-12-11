@@ -14,7 +14,7 @@
 #   om-<version>.tar.gz   every tracked file of core/release/contents.list
 #   release.conf          the manifest: version, archive name and SHA-256
 #   release.conf.sig      the manifest's signature (signed builds)
-# and, to publish as the installer (https://install.oarpy.com/om):
+# and, to publish as the installer (https://www.oarpy.com/om):
 #   install.sh            bootstrap/install.sh carrying the release key
 #                         (signed builds)
 # The archive is reproducible: the same commit gives the same bytes.

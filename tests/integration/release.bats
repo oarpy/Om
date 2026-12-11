@@ -247,8 +247,8 @@ sign_with() {
     [[ "$output" == *"OM was updated to ${NEWER}."* ]]
     [ "$("$INSTALLED" --version)" = "om ${NEWER}" ]
     [ "$(readlink "${PREFIX}/previous")" = "releases/${VERSION}" ]
-    grep -q "fetch: verified the signature of https://install.oarpy.com/om/release.conf" "$LOG"
-    grep -q "fetch: verified https://install.oarpy.com/om/om-${NEWER}.tar.gz" "$LOG"
+    grep -q "fetch: verified the signature of https://www.oarpy.com/om/release.conf" "$LOG"
+    grep -q "fetch: verified https://www.oarpy.com/om/om-${NEWER}.tar.gz" "$LOG"
     [ -z "$(ls -A "$TMPDIR")" ]
 
     run "$INSTALLED" update --yes

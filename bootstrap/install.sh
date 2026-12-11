@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bootstrap/install.sh — installs OM on this system.
 #
-#   curl -fsSL https://install.oarpy.com/om | bash
+#   curl -fsSL https://www.oarpy.com/om | bash
 #
 # Requires: Bash >= 4.4, curl, openssl, GNU tar, gzip, sha256sum, mktemp.
 #
@@ -24,7 +24,7 @@
 
 set -Euo pipefail
 
-readonly OM_BOOTSTRAP_URL='https://install.oarpy.com/om'
+readonly OM_BOOTSTRAP_URL='https://www.oarpy.com/om'
 readonly OM_BOOTSTRAP_PUBKEY=''
 readonly OM_BOOTSTRAP_FORMAT=1
 
@@ -41,7 +41,7 @@ fail() {
 
 usage() {
     cat <<'USAGE'
-Installs OM: curl -fsSL https://install.oarpy.com/om | bash
+Installs OM: curl -fsSL https://www.oarpy.com/om | bash
 
 Options (curl ... | bash -s -- <options>):
   --no-launch   do not start OM after installing it
@@ -89,7 +89,7 @@ fetch() {
 
 write_pubkey() {
     if [[ ! "$OM_BOOTSTRAP_PUBKEY" =~ ^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$ ]]; then
-        fail "this copy of the installer carries no release key; use the published one: https://install.oarpy.com/om"
+        fail "this copy of the installer carries no release key; use the published one: https://www.oarpy.com/om"
     fi
     printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$OM_BOOTSTRAP_PUBKEY" >"$1"
 }

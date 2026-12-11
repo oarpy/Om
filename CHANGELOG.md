@@ -16,7 +16,7 @@ All notable changes to OM are documented here. Versions follow
   A build is refused when `CHANGELOG.md` has no section for the version or
   the tree has uncommitted changes.
 - **Remote installer** (`bootstrap/install.sh`, published as
-  `https://install.oarpy.com/om`): checks the system, verifies the
+  `https://www.oarpy.com/om`): checks the system, verifies the
   manifest's signature and the archive's checksum, and hands over to
   `om install`. A copy without the release key refuses to run.
 - **`om install`**: installs the running tree as
@@ -41,8 +41,7 @@ All notable changes to OM are documented here. Versions follow
 
 ### Not done
 
-- No release has been published yet: `install.oarpy.com` is not serving
-  them. See `docs/development.md`.
+- No release has been published yet. See `docs/development.md`.
 - Nothing was installed on a real system or downloaded from the release
   URL; the tests use a staging root and a local stand-in for the network.
 

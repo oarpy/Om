@@ -87,7 +87,7 @@ OM must be the primary executable of the ecosystem.
 The user must be able to install and launch OM through:
 
 bash
-curl -fsSL https://install.oarpy.com/om | bash
+curl -fsSL https://www.oarpy.com/om | bash
 
 
 The remote installation script must work as a bootstrap.

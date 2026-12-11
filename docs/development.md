@@ -105,11 +105,11 @@ and refuses to sign when the key is not the private half of
    | `om-<version>.tar.gz` | `<release_url>/om-<version>.tar.gz` |
    | `release.conf` | `<release_url>/release.conf` |
    | `release.conf.sig` | `<release_url>/release.conf.sig` |
-   | `install.sh` | `https://install.oarpy.com/om` |
+   | `install.sh` | `https://www.oarpy.com/om` |
 
    `<release_url>` is the `release_url` setting in `config/defaults.conf`:
-   `https://install.oarpy.com/om`. On the server all four files go into
-   one folder, `om/`, at the root of the `install.oarpy.com` site (see
+   `https://www.oarpy.com/om`. On the server all four files go into
+   one folder, `om/`, at the root of the `www.oarpy.com` site (see
    [Hosting](#hosting)).
 
    Upload the archive before the manifest, so the manifest never names an
@@ -135,13 +135,13 @@ How these files are verified on the user's side is described in
 
 ### Hosting
 
-`install.oarpy.com` is a subdomain of a shared Apache hosting plan. The
-installer has to answer at `/om` and the release files at `/om/...`, and
-`om` cannot be a file and a folder at once, so the installer is the index
-of the folder:
+`www.oarpy.com` is served by a shared Apache hosting plan, from its
+`/public/` folder. The installer has to answer at `/om` and the release
+files at `/om/...`, and `om` cannot be a file and a folder at once, so the
+installer is the index of the folder:
 
 ```text
-<folder of the install.oarpy.com site>/
+/public/
 └── om/
     ├── .htaccess            DirectoryIndex install.sh
     ├── install.sh
@@ -157,17 +157,20 @@ DirectoryIndex install.sh
 ```
 
 The server redirects `/om` to `/om/`, which `curl -fsSL` follows. The
-subdomain needs a certificate valid for `install.oarpy.com`: the installer
-and `om update` accept only https.
+installer and `om update` accept only https, so the address must stay on a
+name the site's certificate covers: today `oarpy.com` and `www.oarpy.com`.
+Moving to another name, such as a subdomain, needs a certificate for it
+first; then it is a change of `release_url` and of the address in
+`bootstrap/install.sh`, published in a release.
 
 After publishing, check from any machine:
 
 ```bash
-curl -fsSL https://install.oarpy.com/om | head -n 3
+curl -fsSL https://www.oarpy.com/om | head -n 3
 ```
 
 ```bash
-curl -fsS https://install.oarpy.com/om/release.conf
+curl -fsS https://www.oarpy.com/om/release.conf
 ```
 
 The first prints the top of the installer, the second the manifest of the

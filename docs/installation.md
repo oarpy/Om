@@ -16,7 +16,7 @@
 ## Install
 
 ```bash
-curl -fsSL https://install.oarpy.com/om | bash
+curl -fsSL https://www.oarpy.com/om | bash
 ```
 
 The installer:
@@ -33,7 +33,7 @@ If any check fails, nothing is installed.
 To install without starting OM afterwards:
 
 ```bash
-curl -fsSL https://install.oarpy.com/om | bash -s -- --no-launch
+curl -fsSL https://www.oarpy.com/om | bash -s -- --no-launch
 ```
 
 ### From a copy of the sources
@@ -87,7 +87,7 @@ is newer than the installed one. Otherwise the installed version is left
 as it is.
 
 OM looks for releases at the `release_url` setting
-(`https://install.oarpy.com/om`, the address of the installer). You can
+(`https://www.oarpy.com/om`, the address of the installer). You can
 point it at a mirror in
 `/etc/om/om.conf` or `~/.config/om/om.conf`; the signature is still
 required, so a mirror cannot serve anything the maintainers did not sign.
