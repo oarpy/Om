@@ -157,11 +157,25 @@ DirectoryIndex install.sh
 ```
 
 The server redirects `/om` to `/om/`, which `curl -fsSL` follows. The
-installer and `om update` accept only https, so the address must stay on a
-name the site's certificate covers: today `oarpy.com` and `www.oarpy.com`.
-Moving to another name, such as a subdomain, needs a certificate for it
-first; then it is a change of `release_url` and of the address in
+installer and `om update` accept only https, so the address must stay on
+`www.oarpy.com`, the one name the hosting serves with a valid certificate:
+`https://oarpy.com` without `www` does not answer with it. Moving to
+another name, such as a subdomain, needs a certificate for it first; then
+it is a change of `release_url` and of the address in
 `bootstrap/install.sh`, published in a release.
+
+Files are uploaded over FTP with TLS, from the folder that holds the build
+(`dist/`). `curl` asks for the password of the hosting plan's FTP user,
+which is set in the hosting panel and is not the panel's own password:
+
+```bash
+curl --fail-early --ssl-reqd --user '<ftp-user>' \
+     -T '{om-<version>.tar.gz,release.conf.sig,release.conf,install.sh}' \
+     ftp://ftp.dondominio.com/public/om/
+```
+
+The files go in that order, the archive first. The server is named
+`ftp.dondominio.com` because its certificate is valid for that name only.
 
 After publishing, check from any machine:
 
