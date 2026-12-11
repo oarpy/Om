@@ -1,0 +1,3 @@
+# ShellCheck configuration for OM. Run from the repository root.
+external-sources=true
+source-path=SCRIPTDIR

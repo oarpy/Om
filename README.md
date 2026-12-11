@@ -1,0 +1,79 @@
+# OM — Operating System Modular Ecosystem
+
+OM is a modular ecosystem for installing, configuring and managing Arch
+Linux-based systems. It coordinates two independent modules:
+
+- **OMI (OmInstaller)** — operating system installation.
+- **OMS (OmShell)** — desktop environment and system customization.
+
+> **Status: Phase 1 — OM Core.** The executable, TUI, module registry,
+> dispatcher, configuration and logging work. OMI and OMS are placeholders
+> that validate the module architecture and make no changes to the system.
+
+## Requirements
+
+- Bash 4.4 or newer
+- GNU coreutils (`readlink -f`, `stty`)
+
+For development you also need `shellcheck` and `bats` (`sudo pacman -S shellcheck bats`).
+
+## Usage
+
+Run these from the source tree:
+
+```bash
+./om                  # interactive main menu
+./om list             # discovered modules and their status
+./om run omi          # launch a module directly
+./om --help
+```
+
+Each module also runs on its own:
+
+```bash
+modules/omi/main.sh
+modules/oms/main.sh --version
+```
+
+## Configuration
+
+Optional files, applied in order (later wins):
+
+1. `/etc/om/om.conf`
+2. `~/.config/om/om.conf`
+3. Environment variables `OM_LOG_LEVEL`, `OM_LOG_FILE`, `OM_MODULE_PATHS` and `OM_COLOR`
+
+For example:
+
+```ini
+log_level=debug
+color=never
+```
+
+See [`config/defaults.conf`](config/defaults.conf) for every key.
+Logs are written to `~/.local/share/om/logs/om.log`.
+
+## Development
+
+```bash
+make lint    # bash -n + shellcheck
+make test    # bats suites (core, omi, oms, integration)
+make check   # both
+```
+
+## Layout
+
+```text
+om                    main executable
+core/                 OM Core (main, config, environment, registry, dispatcher)
+core/lib/             shared libraries (logging, errors, validation, kvfile)
+core/tui/             shared TUI components and the main menu
+modules/omi, oms/     independent modules (module.conf + main.sh)
+config/defaults.conf  default configuration
+tests/                bats suites and fixtures
+scripts/              lint and test runners
+docs/                 documentation
+```
+
+Read [docs/architecture.md](docs/architecture.md) for the design, the module
+manifest and the Core ↔ module contract.

@@ -1,0 +1,7 @@
+# Editor and OS noise
+*.swp
+*~
+.DS_Store
+
+# Local test artifacts
+/tmp/

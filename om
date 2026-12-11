@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# om — main executable of the OM ecosystem.
+# Requires: Bash >= 4.4 and GNU coreutils (readlink -f).
+#
+# Thin entry point: resolves the installation root (following symlinks such as
+# /usr/bin/om -> /opt/om/om) and hands control to OM Core.
+
+set -Euo pipefail
+
+if [ -z "${BASH_VERSINFO:-}" ] \
+    || (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    printf 'om: Bash 4.4 or newer is required\n' >&2
+    exit 1
+fi
+
+om_self="$(readlink -f -- "${BASH_SOURCE[0]}")" || { printf 'om: cannot resolve executable path\n' >&2; exit 1; }
+OM_ROOT="$(cd -- "$(dirname -- "$om_self")" && pwd -P)" || { printf 'om: cannot resolve OM_ROOT\n' >&2; exit 1; }
+readonly OM_ROOT
+unset om_self
+
+# shellcheck source=core/main.sh
+source "${OM_ROOT}/core/main.sh" || exit 1
+
+om::main "$@"
+exit $?

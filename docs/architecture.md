@@ -1,0 +1,188 @@
+# OM Core architecture
+
+This document describes the architecture implemented in **Phase 1 (OM Core)**.
+`CLAUDE.md` holds the long-term vision and the target architecture.
+
+## Layers
+
+```text
+om (executable)
+ └── core/main.sh ─────────── initialization, CLI, main loop
+      ├── core/config.sh ──── layered configuration
+      ├── core/environment.sh  host detection (distro, live ISO, root)
+      ├── core/registry.sh ── module discovery + metadata
+      ├── core/dispatcher.sh  launches modules as child processes
+      └── core/tui/main-menu.sh  main menu built from the registry
+
+Shared layer (core/lib/shared.sh), used by Core and by every module:
+ ├── core/lib/logging.sh     leveled file logging
+ ├── core/lib/errors.sh      exit-code contract, error reporting
+ ├── core/lib/validation.sh  pure validation predicates
+ ├── core/lib/kvfile.sh      safe key=value parser (never sources files)
+ └── core/tui/{colors,components,navigation,dialogs}.sh
+
+modules/omi  ──┐
+modules/oms  ──┴── depend only on the shared layer, never on each other
+```
+
+Dependency rules:
+
+- Core internals (`config`, `environment`, `registry`, `dispatcher`, `main`,
+  `main-menu`) are private to OM Core. Modules must not use them.
+- Modules depend only on the **shared layer** (`core/lib` + `core/tui`), loaded
+  through `core/lib/shared.sh`.
+- OMI and OMS never reference each other. `tests/integration/independence.bats`
+  enforces both rules.
+
+## Startup sequence
+
+1. `om` checks Bash ≥ 4.4, resolves `OM_ROOT` through symlinks and sources
+   `core/main.sh`.
+2. `om::main` parses the command. `help` and `version` stop here.
+3. `om::main::init` does the following:
+   - reads `VERSION`
+   - loads the configuration
+   - initializes the TUI (colors, interactive or plain mode)
+   - opens the log
+   - detects the environment
+   - discovers the modules
+4. The command runs: the main menu, `list`, or `run <id>`.
+
+## Configuration
+
+Configuration layers are applied in order, and later layers win:
+
+| Layer | Location |
+|---|---|
+| Defaults (required) | `${OM_ROOT}/config/defaults.conf` |
+| System | `/etc/om/om.conf` (`OM_SYSTEM_CONFIG_DIR` overrides the directory) |
+| User | `${XDG_CONFIG_HOME:-~/.config}/om/om.conf` |
+| Environment | `OM_LOG_LEVEL`, `OM_LOG_FILE`, `OM_MODULE_PATHS`, `OM_COLOR` |
+
+| Key | Values | Default |
+|---|---|---|
+| `log_level` | `debug`, `info`, `warn`, `error` | `info` |
+| `log_file` | absolute path | `${XDG_DATA_HOME}/om/logs/om.log` |
+| `module_paths` | colon-separated directories | `${OM_ROOT}/modules:${XDG_DATA_HOME}/om/modules` |
+| `color` | `auto`, `always`, `never` | `auto` |
+
+Files are parsed by `om::kv::parse`. They are never sourced or evaluated.
+Unknown keys and invalid values are ignored and logged as warnings. A
+malformed file is ignored as a whole. Only `${HOME}`, `${OM_ROOT}`,
+`${XDG_CONFIG_HOME}`, `${XDG_DATA_HOME}` and a leading `~/` are expanded.
+
+## Module manifest
+
+Every module is a directory with a `module.conf` that contains data only:
+
+```ini
+id=omi                    # required, ^[a-z][a-z0-9-]{0,31}$, must equal the directory name
+name=OmInstaller          # required, display name
+version=0.1.0             # required, MAJOR.MINOR.PATCH
+description=...           # required, one line
+entry=main.sh             # required, relative path inside the module directory
+om_api=1                  # required, module contract version
+min_om_version=0.1.0      # optional
+requires_root=false       # optional, default false
+requires_cmds=            # optional, comma/space separated commands
+compatible_envs=any       # optional: any | archiso | <os-release ID or ID_LIKE>, comma separated
+```
+
+Registry outcomes:
+
+- **available**: the module is listed in the menu and can be launched.
+- **incompatible**: the manifest is valid, but one of the following blocks the module:
+  - a different `om_api`
+  - OM is older than `min_om_version`
+  - the module needs root
+  - a required command is missing
+  - the environment does not match `compatible_envs`
+
+  The module is shown disabled, together with the reason.
+- **invalid**: the manifest is broken (parse error, missing field, bad id,
+  id/directory mismatch, duplicate id, missing or escaping entry). The module
+  is excluded and reported by `om list`.
+
+When several `module_paths` provide the same id, the first path wins.
+
+## Module contract (API v1)
+
+Modules always run as **child processes**: `bash <entry> [args]`. They are
+never sourced, so a crashing module cannot terminate OM.
+
+Environment provided by the dispatcher:
+
+| Variable | Meaning |
+|---|---|
+| `OM_ROOT` | OM installation root |
+| `OM_VERSION` | running OM version |
+| `OM_API_VERSION` | module contract version (`1`) |
+| `OM_LIB_DIR` | directory of `shared.sh` (`${OM_ROOT}/core/lib`) |
+| `OM_LOG_FILE`, `OM_LOG_LEVEL` | shared log file and level |
+| `OM_COLOR` | resolved color mode |
+| `OM_MODULE_ID`, `OM_MODULE_DIR` | identity and location of the module |
+| `OM_LAUNCHED_BY` | `om` when launched by OM; unset when standalone |
+
+Exit codes (`core/lib/errors.sh`):
+
+| Code | Meaning | What OM does |
+|---|---|---|
+| 0 | completed / user went back | returns to the menu |
+| 1 | error | shows an error dialog, logs, returns to the menu |
+| 2 | usage | shows an error dialog, returns to the menu |
+| 3 | incompatible environment | shows an informational dialog |
+| 130 | cancelled (Ctrl+C) | returns to the menu silently |
+
+### Running a module standalone
+
+A module's entry point locates the shared layer in this order:
+
+1. `$OM_LIB_DIR`
+2. `<module>/../../core/lib`, which matches both the repository layout and `/opt/om`
+
+If neither exists, the module exits with code `3` and a clear message. These
+three invocations are equivalent:
+
+```bash
+om                       # then select the module
+om run omi
+modules/omi/main.sh
+```
+
+## TUI
+
+The TUI is pure Bash (ANSI/`stty`) with no external dependencies, so it also
+works on the Arch live ISO.
+
+- **Interactive mode** is used when stdin and stdout are terminals. It runs in
+  the alternate screen, hides the cursor, and offers arrows/`j`/`k`, `Enter`,
+  `1-9` and `q`/`Esc`. The terminal is always restored through `EXIT`/`INT`/`TERM`
+  traps.
+- **Plain mode** is used for pipes, tests, or `OM_UI_PLAIN=1`. It shows a
+  numbered menu, reads one line per choice, and treats end of input as "back".
+- Box-drawing glyphs fall back to ASCII on non-UTF-8 locales, and colors follow
+  `NO_COLOR`.
+
+Modules build their menus with the same `om::nav::menu` and
+`om::ui::message`/`om::ui::error` components. They never re-implement them.
+
+## Error handling
+
+- Scripts run with `set -Euo pipefail`. `errexit` is intentionally not used in
+  the interactive loops: failures are checked explicitly.
+- An `ERR` trap logs unchecked failures at `debug` level, for diagnostics.
+- While a module runs, OM keeps its `INT` handler but ignores the signal, so
+  `Ctrl+C` stops only the module. OM then receives exit code `130`.
+
+## Filesystem
+
+| Path | Use in Phase 1 |
+|---|---|
+| `${OM_ROOT}` | source tree or `/opt/om` |
+| `/etc/om/om.conf` | optional system configuration |
+| `~/.config/om/om.conf` | optional user configuration |
+| `~/.local/share/om/logs/om.log` | log file (created with umask 077) |
+| `~/.local/share/om/modules/` | optional user-installed modules |
+
+The installer and updater (`bootstrap/`, `/usr/bin/om`, `/var/lib/om`) belong
+to Phase 6.
