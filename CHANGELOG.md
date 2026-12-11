@@ -5,6 +5,14 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Changed — OMI 0.7.0, Omarchy (phase 2.7)
+
+- Omarchy stays listed but cannot be chosen. Omarchy 4 is installed only
+  from its official ISO and documents no installation on top of Arch, so
+  the planned "Arch base + official installer" approach (valid for Omarchy
+  3) no longer applies. The reason and the options for the future are
+  documented in `docs/omi.md`.
+
 ### Added — OMI 0.6.0, CachyOS (phase 2.6)
 
 - CachyOS adapter. It follows the CachyOS wiki's manual repository method,

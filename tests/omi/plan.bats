@@ -16,7 +16,7 @@ setup() {
     [ "$(omi::catalog::distro archlinux available)" = "true" ]
     [ "$(omi::catalog::distro cachyos available)" = "true" ]
     [ "$(omi::catalog::distro omarchy available)" = "false" ]
-    [ "$(omi::catalog::distro omarchy unavailable_reason)" = "coming in phase 2.7" ]
+    [ "$(omi::catalog::distro omarchy unavailable_reason)" = "Omarchy 4 installs only from its official ISO (omarchy.org)" ]
     [ "$(omi::catalog::default_distro)" = "archlinux" ]
     [ "${#OMI_CATALOG_ERRORS[@]}" -eq 0 ]
 }
@@ -132,7 +132,7 @@ setup() {
     omi::plan::set distro omarchy
 
     omi::plan::validate errors || true
-    [[ "${errors[0]}" == "distro: omarchy is not available (coming in phase 2.7)" ]]
+    [[ "${errors[0]}" == "distro: omarchy is not available (Omarchy 4 installs only from its official ISO (omarchy.org))" ]]
 }
 
 @test "plan: save and load round-trip, file is private and has no secrets" {

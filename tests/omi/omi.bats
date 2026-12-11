@@ -235,3 +235,11 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"SIMULATION - nothing will be changed"* ]]
 }
+
+@test "omi: Omarchy is listed but points to its official ISO" {
+    run "$OMI" --export-plan "$PLAN" <<<$'3\n1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"3) Omarchy [unavailable: Omarchy 4 installs only from its official ISO (omarchy.org)]"* ]]
+    [[ "$output" == *"Option 3 is not available"* ]]
+    grep -qx 'distro=archlinux' "$PLAN"
+}

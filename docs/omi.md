@@ -4,11 +4,13 @@ OMI installs a supported Linux distribution through a guided TUI. It is an
 independent module: it needs only OM's shared layer (`core/lib` +
 `core/tui`) and never OMS.
 
-> **Status: phase 2.6.** The wizard builds an installation plan and
-> **Install** runs the installation engine for Arch Linux and CachyOS, with
-> the Minimal, Desktop (KDE Plasma) and Tiling (Sway) profiles. Simulation is fully covered by
-> tests. **Real installations have not been validated on a real machine or
-> VM yet**, so they also require `--experimental-install`.
+> **Status: phase 2 complete (in simulation).** The wizard builds an
+> installation plan and **Install** runs the installation engine for Arch
+> Linux and CachyOS, with the Minimal, Desktop (KDE Plasma) and Tiling (Sway)
+> profiles. Simulation is fully covered by tests. **Real installations have
+> not been validated on a real machine or VM yet**, so they also require
+> `--experimental-install`. Omarchy is not installable from OMI; see
+> [Omarchy](#omarchy).
 
 ## Usage
 
@@ -41,7 +43,7 @@ system-changing command goes through `om::exec::run` in dry-run mode.
 
 | # | Step | Source of choices | Notes |
 |---|---|---|---|
-| 1 | Distribution | `distros/*/distro.conf` | Arch Linux and CachyOS; Omarchy is listed but unavailable until 2.7 |
+| 1 | Distribution | `distros/*/distro.conf` | Arch Linux and CachyOS; Omarchy is listed but not offered ([why](#omarchy)) |
 | 2 | Keyboard layout | `*.map.gz` under `/usr/share/kbd/keymaps` | loaded in the live console right away (installation mode only) |
 | 3 | Language | UTF-8 entries of `/usr/share/i18n/SUPPORTED` | |
 | 4 | Time zone | `/usr/share/zoneinfo/zone1970.tab` + `UTC` | filterable list |
@@ -208,6 +210,45 @@ scripts.
 
 Blocks are written between `# BEGIN/END OMI repositories` markers, so
 running the step again replaces them instead of duplicating them.
+
+## Omarchy
+
+Omarchy is listed in the distribution step but **cannot be chosen**.
+
+The phase 2 design planned to install a base Arch system and then run
+Omarchy's official installer, pinned to a verified version. That matched
+Omarchy 3. **Omarchy 4** changed its distribution model:
+
+- The only documented installation method is its own ISO: "Omarchy is
+  installed using an ISO" ([Getting Started](https://omarchy.org/manual/getting-started/)).
+  On Apple Silicon there is a separate macOS installer.
+- The 4.x manual has no method to install on top of an existing Arch system.
+  The `curl … | bash` installer of Omarchy 3 is gone.
+- Omarchy 4 is a pacman package (`omarchy`) from its own repository, with
+  `omarchy-keyring`. Its ISO also lays down configuration under
+  `/etc/omarchy` and runs a first-boot owner setup.
+
+Re-creating that by hand (adding the repository and installing the
+packages) would invent an installation method Omarchy does not support, so
+OMI does not do it. The menu points to the official ISO instead.
+
+Options for the future:
+
+- **Unattended Omarchy ISO.** The ISO "can also install completely on its
+  own… when it's handed its configuration on a second drive"
+  ([Unattended Installs](https://omarchy.org/manual/unattended-installs/)).
+  OMI could export its plan in that format.
+- **Official support.** Add an adapter if Omarchy documents installing on
+  top of Arch again.
+
+## Known limitations
+
+- Real installations are not validated yet (no VM run); `--experimental-install` is required.
+- UEFI only; BIOS/MBR is not supported.
+- The whole disk is erased; there is no manual partitioning or dual boot.
+- No swap partition or swap file (zram can be added later).
+- No proprietary NVIDIA drivers.
+- CachyOS `znver4` repositories are not used; Zen 4/5 use v4.
 
 ## Environment profiles
 
