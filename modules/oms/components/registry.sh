@@ -12,7 +12,9 @@
 #
 # component.conf:
 #   id name description   required; id must equal the directory name
-#   type                  environment | component
+#   type                  environment | component | tool | skill | agent |
+#                         orchestrator (the last four belong to the AI
+#                         subsystem, see ai/assets.sh)
 #   order                 positive integer used for sorting
 #   available             true | false, with unavailable_reason when false
 #   session               (environments) XDG_CURRENT_DESKTOP names, comma list
@@ -76,8 +78,13 @@ oms::registry::_load_one() {
         oms::registry::_error "$conf" "duplicate id '${id}'"
         return 1
     fi
-    [[ "${entry[type]}" == "environment" || "${entry[type]}" == "component" ]] \
-        || { oms::registry::_error "$conf" "type must be environment or component"; return 1; }
+    case "${entry[type]}" in
+        environment | component | tool | skill | agent | orchestrator) ;;
+        *)
+            oms::registry::_error "$conf" "unknown type '${entry[type]}'"
+            return 1
+            ;;
+    esac
     om::validate::positive_int "${entry[order]}" \
         || { oms::registry::_error "$conf" "order must be a positive integer"; return 1; }
     om::validate::bool "${entry[available]}" \

@@ -5,6 +5,8 @@
 # Settings live in ~/.config/om/oms.conf as key=value, parsed safely and
 # written atomically. Only known keys are kept:
 #   environment   id of the environment the user chose to manage with OMS
+#   ai_targets    AI agents OMS sets up: empty = every detected one, "none",
+#                 or a comma-separated list of target ids
 #
 # Public API:
 #   oms::settings::load             returns 1 only when the file is unreadable
@@ -21,6 +23,7 @@ declare -ga OMS_SETTINGS_WARNINGS=()
 oms::settings::_valid() {
     case "$1" in
         environment) [[ -z "$2" ]] || om::validate::module_id "$2" ;;
+        ai_targets) [[ -z "$2" || "$2" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]] ;;
         *) return 1 ;;
     esac
 }

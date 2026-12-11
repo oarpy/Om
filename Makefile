@@ -1,6 +1,6 @@
 # OM — developer tasks. Run `make help` for the list.
 
-.PHONY: help run list lint test check check-packages
+.PHONY: help run list lint test check check-packages shell-check
 
 help:
 	@echo "make run    - start OM from the source tree"
@@ -8,6 +8,7 @@ help:
 	@echo "make lint   - bash -n + shellcheck"
 	@echo "make test   - run the bats suites"
 	@echo "make check  - lint + test"
+	@echo "make shell-check - build, vet and test the Oms shell backend; QML and JSON syntax (needs go)"
 	@echo "make check-packages - verify OMI and OMS packages exist in the Arch repos (needs pacman;"
 	@echo "                      scripts/check-packages.sh --online also asks archlinux.org)"
 
@@ -27,3 +28,6 @@ check: lint test
 
 check-packages:
 	@scripts/check-packages.sh
+
+shell-check:
+	@scripts/shell-check.sh

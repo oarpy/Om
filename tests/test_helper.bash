@@ -29,6 +29,9 @@ om_test_env() {
     export OM_SYS_CPUINFO="${OM_FIXTURES}/omi/cpuinfo"
     export OMI_LDSO="${OM_FIXTURES}/omi/bin/fake-ldso"
     export OMI_LIVE_PACMAN_CONF="${OM_FIXTURES}/omi/pacman.conf"
+    # AI agents: an empty catalog unless a test provides one, so the agents
+    # installed on the host never change a test's result.
+    export OMS_AI_TARGETS_DIR="${OM_FIXTURES}/oms/ai-targets"
     # Fake pacman and sudo for every test: no test can reach the real ones.
     export PATH="${OM_FIXTURES}/omi/bin:${OM_FIXTURES}/core/bin:${PATH}"
     export OM_TEST_INSTALLED="" OM_TEST_REPO="*"
@@ -109,11 +112,12 @@ om_load_oms() {
     OMS_DIR="${OM_TEST_ROOT}/modules/oms"
     export OMS_COMPONENT_PATHS="${OM_FIXTURES}/oms/components"
     local file
-    for file in config.sh settings.sh components/registry.sh components/manager.sh detect.sh \
-        tui/status.sh tui/components.sh tui/menu.sh; do
+    for file in config.sh settings.sh components/registry.sh components/sources.sh components/manager.sh detect.sh \
+        ai/targets.sh ai/assets.sh ai/engram.sh tui/status.sh tui/components.sh tui/ai.sh tui/menu.sh; do
         # shellcheck source=/dev/null
         source "${OMS_DIR}/${file}"
     done
     oms::settings::load
     oms::registry::load
+    oms::ai::targets::load
 }

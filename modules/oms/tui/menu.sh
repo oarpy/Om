@@ -32,6 +32,11 @@ oms::menu::run() {
             enabled+=(1)
             hints+=("Other things OMS can manage")
         fi
+        actions+=(ai)
+        labels+=("AI")
+        enabled+=(1)
+        hints+=("AI agents, Engram, skills, agents and orchestrators")
+
         actions+=(back)
         labels+=("$back_label")
         enabled+=(1)
@@ -43,6 +48,7 @@ oms::menu::run() {
             status) oms::status::show ;;
             environments) oms::tui::browse environment "ENVIRONMENTS" ;;
             components) oms::tui::browse component "COMPONENTS" ;;
+            ai) oms::tui::ai ;;
             *) break ;;
         esac
         om::ui::input_closed && break

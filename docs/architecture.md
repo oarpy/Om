@@ -23,6 +23,7 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
  ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
  ├── core/lib/filesystem.sh  idempotent file deployment with backups
+ ├── core/lib/fetch.sh       verified downloads (SHA-256) and pinned git checkouts
  └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
 
 modules/omi  ──┐
@@ -165,6 +166,7 @@ Modules may rely on these functions; they are part of module API v1.
 | Data files | `om::kv::parse`, `om::kv::write`, `om::kv::trim` |
 | Packages | `om::pkg::{backend,valid_name,is_installed,missing,available,install,aur_helper}` |
 | Files | `om::fs::{same,deploy,restore}` |
+| Remote content | `om::fetch::{download,git_checkout,git_head,sha256,valid_url,valid_sha256,valid_commit}` |
 | Host detection | `om::sys::{read_os_release,is_root,is_live_iso,is_uefi,cpu_vendor,has_default_route}` |
 | Commands | `om::exec::{run,set_dry_run,is_dry_run}` |
 | TUI | `om::ui::{init,message,error,confirm,confirm_typed,input,password,select,progress}`, `om::nav::menu` |
@@ -186,6 +188,19 @@ om::exec::run --passthrough -- pacstrap -K /mnt base # output to the terminal
   `[dry-run] <command>` and logged. Nothing is executed.
 - **Read-only probes** (`lsblk`, `findmnt`...) are called directly so that a
   dry run still reflects the real system.
+
+### Remote content: `om::fetch`
+
+OM never installs remote content it cannot verify. The caller always pins
+what it fetches:
+
+- `om::fetch::download <url> <sha256> <dest>` downloads over https only
+  (redirects included) and deletes the file if its SHA-256 differs.
+- `om::fetch::git_checkout <url> <commit> <dir>` clones or fetches and
+  detaches at a full 40-character commit id, then checks `HEAD`. It refuses
+  a directory that is not a checkout of that URL.
+
+Branch names, tags and "latest" URLs are never accepted as pins.
 
 ### Destructive confirmations
 

@@ -52,15 +52,43 @@ oms::tui::detail_lines() {
             __dl_out+=("Optional packages: not installed ${OMS_INSPECT_OPTIONAL_MISSING[*]}")
         fi
     fi
+    if (( ${#OMS_SRC_KEYS[@]} > 0 )); then
+        local __dl_key __dl_pending=""
+        for __dl_key in "${OMS_INSPECT_FETCH_PENDING[@]}"; do
+            __dl_pending+="${__dl_pending:+, }$(oms::sources::get "$__dl_key" label)"
+        done
+        if [[ -z "$__dl_pending" ]]; then
+            __dl_out+=("Pinned downloads: all ${#OMS_SRC_KEYS[@]} in place")
+        else
+            __dl_out+=("Pinned downloads (verified by checksum or commit): ${__dl_pending}")
+        fi
+    fi
+    if (( ${#OMS_INSPECT_BLOCKERS[@]} > 0 )); then
+        __dl_out+=("Cannot be applied here: ${OMS_INSPECT_BLOCKERS[*]}")
+    fi
     if (( files == 0 )); then
         __dl_out+=("Configuration: none; the programs keep their own defaults")
     else
         pending=$(( ${#OMS_INSPECT_FILES_CREATE[@]} + ${#OMS_INSPECT_FILES_UPDATE[@]} ))
         __dl_out+=("Configuration: ${files} files, $(( files - pending )) up to date")
-        (( ${#OMS_INSPECT_FILES_CREATE[@]} > 0 )) \
-            && __dl_out+=("  To create: ${OMS_INSPECT_FILES_CREATE[*]}")
-        (( ${#OMS_INSPECT_FILES_UPDATE[@]} > 0 )) \
-            && __dl_out+=("  To replace (a backup is kept): ${OMS_INSPECT_FILES_UPDATE[*]}")
+        local __dl_file __dl_list=""
+        if (( ${#OMS_INSPECT_FILES_CREATE[@]} > OMS_FILE_LIST_LIMIT )); then
+            __dl_out+=("  To create: ${#OMS_INSPECT_FILES_CREATE[@]} files")
+        else
+            for __dl_file in "${OMS_INSPECT_FILES_CREATE[@]}"; do
+                __dl_list+="${__dl_list:+ }$(oms::config::display_path "$__dl_file")"
+            done
+            [[ -z "$__dl_list" ]] || __dl_out+=("  To create: ${__dl_list}")
+        fi
+        __dl_list=""
+        if (( ${#OMS_INSPECT_FILES_UPDATE[@]} > OMS_FILE_LIST_LIMIT )); then
+            __dl_out+=("  To replace (backups are kept): ${#OMS_INSPECT_FILES_UPDATE[@]} files")
+        else
+            for __dl_file in "${OMS_INSPECT_FILES_UPDATE[@]}"; do
+                __dl_list+="${__dl_list:+ }$(oms::config::display_path "$__dl_file")"
+            done
+            [[ -z "$__dl_list" ]] || __dl_out+=("  To replace (a backup is kept): ${__dl_list}")
+        fi
     fi
     return 0
 }
@@ -72,6 +100,10 @@ oms::tui::apply() {
     name="$(oms::registry::get "$id" name)"
     oms::component::inspect "$id" || return 1
 
+    if (( ${#OMS_INSPECT_BLOCKERS[@]} > 0 )); then
+        om::ui::error "${name}" "${name} cannot be applied on this system:" "${OMS_INSPECT_BLOCKERS[@]}"
+        return 1
+    fi
     if (( ${#OMS_INSPECT_UNAVAILABLE[@]} > 0 )); then
         om::ui::error "${name}" \
             "Your repositories do not offer: ${OMS_INSPECT_UNAVAILABLE[*]}" "" \
@@ -89,7 +121,7 @@ oms::tui::apply() {
 
     oms::tui::detail_lines lines "$id"
     if ! om::ui::confirm "Apply ${name}" "${lines[@]}" "" \
-        "Packages are installed with sudo pacman; it will ask for your password."; then
+        "Packages and files under /usr/local are installed with sudo; it will ask for your password."; then
         return 1
     fi
 

@@ -1,0 +1,66 @@
+# Oms shell: the Arch packages it needs, all from
+# the official repositories. Its two AUR fonts are pinned downloads instead
+# (see downloads/).
+# Shell runtime
+quickshell
+qt6-base
+qt6-declarative
+qt6-wayland
+qt6-svg
+qt6-tools
+qt6-imageformats
+qt6-multimedia
+qt6-multimedia-gstreamer
+qt6-shadertools
+gst-plugins-bad
+syntax-highlighting
+libwebp
+libavif
+# The backend is built from source (see builds/)
+go
+# Applications it launches
+tmux
+fuzzel
+network-manager-applet
+blueman
+pavucontrol
+easyeffects
+gradia
+# Media
+pipewire
+wireplumber
+ffmpeg
+x264
+playerctl
+gpu-screen-recorder
+# Tools
+brightnessctl
+ddcutil
+fontconfig
+jq
+sqlite
+upower
+wlsunset
+wtype
+glib2
+zenity
+inetutils
+power-profiles-daemon
+libnotify
+matugen
+# Text recognition
+tesseract
+tesseract-data-eng
+# Themes and icons
+breeze-icons
+hicolor-icon-theme
+adw-gtk-theme
+# Fonts
+ttf-roboto
+ttf-roboto-mono
+ttf-dejavu
+ttf-liberation
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+ttf-nerd-fonts-symbols

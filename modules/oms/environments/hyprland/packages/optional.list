@@ -4,5 +4,3 @@ hyprshutdown   # clean logout (SUPER+M)
 # Suggested in its examples.
 waybar         # bar
 hyprpaper      # wallpaper
-# Desktop shell (bar, launcher, notifications, lock screen); see the notes.
-noctalia

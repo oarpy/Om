@@ -1,0 +1,7 @@
+# Extra languages for the text recognition of the Oms shell.
+tesseract-data-spa
+tesseract-data-jpn
+tesseract-data-chi_sim
+tesseract-data-chi_tra
+tesseract-data-kor
+tesseract-data-lat

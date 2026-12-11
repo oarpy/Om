@@ -10,7 +10,9 @@ cd -- "$root" || exit 1
 
 mapfile -t files < <(
     printf '%s\n' om
-    find core modules scripts tests -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.bats' \) | sort
+    # modules/oms/shell is a fork of third-party code with its own conventions.
+    find core modules scripts tests -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.bats' \) \
+        -not -path 'modules/oms/shell/*' | sort
 )
 
 failed=0

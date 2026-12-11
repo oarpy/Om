@@ -1,4 +1,4 @@
 Start it from your display manager (Niri) or from a TTY with: niri-session
 Mod+T opens alacritty, Mod+D opens fuzzel, Super+Alt+L locks the screen.
-If you installed Noctalia, start it by adding to ~/.config/niri/config.kdl: spawn-at-startup "noctalia"
+For the OM desktop shell, apply the Oms shell component and run: oms install niri
 OMS does not write niri's configuration yet.

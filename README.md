@@ -6,7 +6,7 @@ Linux-based systems. It coordinates two independent modules:
 - **OMI (OmInstaller)** — operating system installation.
 - **OMS (OmShell)** — desktop environment and system customization.
 
-> **Status: Phase 4 — desktop environments in progress.**
+> **Status: Phase 5 — AI infrastructure; phase 4 still open.**
 >
 > - **OM Core** is complete.
 > - **OMI** has a wizard, an installation plan and an installation engine for
@@ -14,17 +14,21 @@ Linux-based systems. It coordinates two independent modules:
 >   simulation. Real installations are experimental (not yet validated in a
 >   VM) and require `--experimental-install`; see [docs/omi.md](docs/omi.md).
 > - **OMS** has its foundation (detection, settings, components, package
->   management, configuration deployment) and installs Umbriel, Niri or
->   Hyprland with the programs their default configuration expects. It
->   writes no compositor configuration and has no visual identity yet; see
->   [docs/oms.md](docs/oms.md).
+>   management, configuration deployment), installs Umbriel, Niri or
+>   Hyprland with the programs their default configuration expects, and
+>   ships OM's own desktop shell, **Oms** (AGPL-3.0, in
+>   `modules/oms/shell/`), whose backend builds and passes its tests. None
+>   of it has run on a real system yet; see [docs/oms.md](docs/oms.md).
+> - **AI** (inside OMS): infrastructure to install skills, agents and
+>   orchestrators into Claude Code and OpenCode, and Engram pinned and
+>   verified. The catalog only has examples; see [docs/ai.md](docs/ai.md).
 
 ## Requirements
 
 - Bash 4.4 or newer
 - GNU coreutils (`readlink -f`, `stty`)
 
-OMI also needs `openssl`; OMS needs `pacman`. For development you also need `shellcheck` and `bats`
+OMI also needs `openssl`; OMS needs `pacman`, and `go` to build the Oms shell. For development you also need `shellcheck` and `bats`
 (`sudo pacman -S shellcheck bats`).
 
 ## Usage
@@ -87,4 +91,5 @@ docs/                 documentation
 
 Read [docs/architecture.md](docs/architecture.md) for the design, the module
 manifest and the Core ↔ module contract, [docs/omi.md](docs/omi.md) for the
-installer and [docs/oms.md](docs/oms.md) for OmShell.
+installer, [docs/oms.md](docs/oms.md) for OmShell and
+[docs/ai.md](docs/ai.md) for the AI subsystem.

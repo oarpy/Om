@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Test double for curl: no test can reach the network.
+# Serves "--output FILE URL" from ${OM_TEST_DOWNLOADS}/<last path segment of
+# the URL>; fails like curl --fail when that file does not exist.
+#   OM_TEST_CURL_LOG   file that records every invocation
+[[ -n "${OM_TEST_CURL_LOG:-}" ]] && printf 'curl %s\n' "$*" >>"$OM_TEST_CURL_LOG"
+output="" url=""
+while (( $# > 0 )); do
+    case "$1" in
+        --output) output="$2"; shift 2 ;;
+        --proto | --proto-redir) shift 2 ;;
+        -*) shift ;;
+        *) url="$1"; shift ;;
+    esac
+done
+source_file="${OM_TEST_DOWNLOADS:-/nonexistent}/${url##*/}"
+if [[ -z "$output" || ! -f "$source_file" ]]; then
+    printf 'curl: (22) The requested URL returned error: 404\n' >&2
+    exit 22
+fi
+cp -- "$source_file" "$output"

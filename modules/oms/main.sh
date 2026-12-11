@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/oms/main.sh — OmShell (OMS) entry point.
-# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.5.1),
+# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.6.2),
 #           pacman.
 #
 # Runs launched by OM (which provides OM_LIB_DIR) or standalone:
@@ -26,8 +26,8 @@ if [[ ! -r "${OMS_LIB_DIR}/shared.sh" ]]; then
 fi
 # shellcheck source=core/lib/shared.sh
 source "${OMS_LIB_DIR}/shared.sh" || exit 3
-if ! declare -F om::pkg::read_list om::fs::deploy om::kv::write om::ui::input_closed >/dev/null; then
-    printf 'oms: error: the OM shared library is too old (OM 0.5.1 or newer is required)\n' >&2
+if ! declare -F om::pkg::read_list om::fs::deploy om::kv::write om::ui::input_closed om::fetch::download om::validate::tree_path >/dev/null; then
+    printf 'oms: error: the OM shared library is too old (OM 0.6.2 or newer is required)\n' >&2
     exit 3
 fi
 
@@ -38,14 +38,24 @@ source "${OMS_DIR}/config.sh"
 source "${OMS_DIR}/settings.sh"
 # shellcheck source=modules/oms/components/registry.sh
 source "${OMS_DIR}/components/registry.sh"
+# shellcheck source=modules/oms/components/sources.sh
+source "${OMS_DIR}/components/sources.sh"
 # shellcheck source=modules/oms/components/manager.sh
 source "${OMS_DIR}/components/manager.sh"
 # shellcheck source=modules/oms/detect.sh
 source "${OMS_DIR}/detect.sh"
+# shellcheck source=modules/oms/ai/targets.sh
+source "${OMS_DIR}/ai/targets.sh"
+# shellcheck source=modules/oms/ai/assets.sh
+source "${OMS_DIR}/ai/assets.sh"
+# shellcheck source=modules/oms/ai/engram.sh
+source "${OMS_DIR}/ai/engram.sh"
 # shellcheck source=modules/oms/tui/status.sh
 source "${OMS_DIR}/tui/status.sh"
 # shellcheck source=modules/oms/tui/components.sh
 source "${OMS_DIR}/tui/components.sh"
+# shellcheck source=modules/oms/tui/ai.sh
+source "${OMS_DIR}/tui/ai.sh"
 # shellcheck source=modules/oms/tui/menu.sh
 source "${OMS_DIR}/tui/menu.sh"
 
@@ -102,6 +112,7 @@ oms::init() {
         om::log::warn "settings: ${warning}"
     done
     oms::registry::load
+    oms::ai::targets::load
     return 0
 }
 

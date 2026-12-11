@@ -1,0 +1,16 @@
+Oms shell
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License, version 3 (see
+LICENSE).
+
+This program is a modified version of Ambxst, Copyright (c) Adriano Tisera,
+which is distributed under the same license. It was modified by the OM
+project in December 2026: it was renamed and given its own identity, and
+its self-update, several presets and colour sets, and its prebuilt binaries
+were removed.
+
+The license requires this notice and the LICENSE file to be kept.
+
+The Om logo in assets/oms/ and assets/wallpapers_example/ belongs to the OM
+project and is not covered by this notice.

@@ -53,6 +53,16 @@ om::validate::relative_path() {
     [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]]
 }
 
+# Like relative_path, but for existing file trees: any printable name is
+# accepted (spaces included). Still relative, inside its base, one line,
+# and without control characters.
+om::validate::tree_path() {
+    local path="${1:-}"
+    [[ -n "$path" && "$path" != /* ]] || return 1
+    [[ "/${path}/" != *"/../"* ]] || return 1
+    [[ "$path" != *[[:cntrl:]]* ]]
+}
+
 om::validate::command_exists() {
     [[ -n "${1:-}" ]] && command -v -- "$1" >/dev/null 2>&1
 }

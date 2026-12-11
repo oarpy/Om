@@ -55,6 +55,10 @@ oms::status::lines() {
         __sl_out+=("Managed by OMS:      none selected yet")
     fi
 
+    local -a __sl_ai=()
+    oms::ai::status_lines __sl_ai
+    __sl_out+=("${__sl_ai[@]}")
+
     if om::sys::is_root; then
         __sl_out+=("" "Running as root: configuration would be written to root's home.")
     fi

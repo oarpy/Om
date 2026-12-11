@@ -5,23 +5,84 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
-### Added — OMS 0.3.0, stock environments (phase 4.1)
+### Added — the Oms shell and omctl 1.0.0
 
-- **Umbriel** is defined as an environment (the compositor by noctalia-dev,
-  in `[extra]`), with `kitty` and the Noctalia shell that its default
-  configuration expects.
-- **Niri** and **Hyprland** get the programs their default configuration
-  runs (terminal, launcher, bar, lock screen, portals), with suggested extras
-  as optional packages.
-- **Desktop base**: a shared component with audio, media-key helpers, polkit
-  and fonts, required by the three environments.
-- Components can require other components; they are inspected and applied
-  together. Unknown or unavailable requirements disable the component.
-- Required packages missing from the sync databases are detected before
-  installing, with a clear message; optional ones are skipped.
-- Per-component notes (`notes.txt`), shown in the details and after applying.
-- `check-packages --online` asks archlinux.org about packages the local
-  databases do not know; OMS package lists are now checked too.
+- **Oms shell 1.0.0** (`modules/oms/shell/`): OM's own desktop shell for
+  Hyprland and Niri, with the Om logo and four themes (red, mono, retro dark,
+  retro light) as original wallpapers from `scripts/shell-wallpapers.sh`.
+- **omctl 1.0.0** (`modules/oms/omctl/`): the compositor IPC tool the shell
+  drives.
+- Both are AGPL-3.0 and modified versions of existing programs; each
+  directory keeps the `LICENSE` and `NOTICE` files the license requires.
+- OMS 0.7.0: the `oms-shell` component installs the shell from this
+  repository and builds `oms` and `omctl` from source. No prebuilt binary is
+  downloaded.
+  - `trees/*.conf`: a directory of the module installed file by file.
+  - `builds/*.conf`: a Go program built from the module's sources, tracked
+    by a checksum of its source tree, with an optional stamped version.
+- `om-omakase`: a mini agent that changes the Oms desktop from a
+  plain-language request, with an allowlist, a plan, a confirmation and undo.
+- `scripts/shell-check.sh` (`make shell-check`): builds, vets and tests both
+  programs and checks QML and JSON syntax. Go runs with a scrubbed
+  environment so no test can reach the desktop session.
+- The Om brand kit in `shared/assets/brand/`.
+- Core: `om::validate::tree_path`.
+
+### Changed
+
+- The shell does not update itself and contacts no update server.
+- Long file lists are summarized in the OMS screens.
+- Niri and Hyprland point to the Oms shell for the OM desktop shell.
+
+### Verified
+
+- `oms` and `omctl` build with Go 1.27.4, `go vet` is clean and their Go
+  tests pass. Neither has been started on a desktop.
+
+## [0.6.1] — AI subsystem, infrastructure (phase 5)
+
+### Added
+
+- OMS 0.5.0: an **AI** menu and subsystem, independent of the desktop.
+  - Targets: Claude Code and OpenCode, described by data; active when
+    installed and not excluded (`ai_targets` setting).
+  - Skills, agents and orchestrators as components (`type` skill, agent,
+    orchestrator). Skills are installed once in the shared format; agent
+    definitions per target; orchestrators can require what they coordinate.
+  - **Engram 3.7.2** as a pinned, verified binary, with connection to each
+    agent through `engram setup <agent>`, run only after confirmation.
+  - One minimal example of each kind: `om-status`, `om-explorer`,
+    `om-doctor`.
+- Components can deploy files to any absolute destination through file
+  providers; `config/` remains the built-in one.
+- New pinned source type `archive-file`: one file from a verified archive
+  installed as a binary.
+- `status` reports AI agents and Engram.
+- `docs/ai.md`.
+
+### Changed
+
+- OMS's main menu has a new **AI** entry.
+
+## [0.6.0] — Verified sources (phase 4.2)
+
+### Added
+
+- Core: `core/lib/fetch.sh`. Downloads are https-only and verified by
+  SHA-256; git checkouts are pinned to a full commit id.
+- OMS 0.4.0: components can declare pinned sources (`git/*.conf`,
+  `downloads/*.conf`): git repositories, files and archives, per machine,
+  with destinations under `/usr/local/bin` (sudo when needed),
+  `~/.local/share/fonts` or `~/.local/src`. Unsafe manifests or unsupported
+  machines block the component with a reason.
+- A first desktop shell component for OM's visual identity on Hyprland and
+  Niri, installed from pinned and verified sources. It was later replaced by
+  the Oms shell.
+- The test suite runs with a fake `curl`: no test can reach the network.
+
+### Changed
+
+- `check-packages` covers every OMS package list.
 
 ## [0.5.1] — OMS Core (phase 3)
 

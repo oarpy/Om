@@ -14,7 +14,7 @@
 # Sources: modules/omi/distros/*/packages/*.list, the values of
 # modules/omi/distros/*/packages/extras.conf,
 # modules/omi/environments/*/packages.list and
-# modules/oms/environments/*/packages/*.list.
+# modules/oms/*/*/packages/*.list (environments, package sets, appearance).
 
 set -Euo pipefail
 
@@ -68,7 +68,7 @@ official_for() {
 }
 
 for list in "${omi}"/distros/*/packages/*.list "${omi}"/environments/*/packages.list \
-    "${root}"/modules/oms/environments/*/packages/*.list; do
+    "${root}"/modules/oms/*/*/packages/*.list; do
     [[ -f "$list" ]] || continue
     official="$(official_for "$list")"
     while IFS= read -r line || [[ -n "$line" ]]; do

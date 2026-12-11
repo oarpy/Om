@@ -1,0 +1,3 @@
+Engram keeps its memory locally in ~/.engram/engram.db. Cloud sync is optional and off unless you set it up.
+Connect it to your AI agents from OmShell > AI > Engram. OMS runs "engram setup <agent>" for you after asking.
+Browse the memory with: engram tui

@@ -1,0 +1,3 @@
+# `engram setup claude-code` needs jq and curl.
+jq
+curl

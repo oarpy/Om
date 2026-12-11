@@ -2,6 +2,3 @@
 mako                # notifications
 swaybg              # wallpaper
 xwayland-satellite  # X11 applications
-# Desktop shell (bar, launcher, notifications, lock screen) as an alternative
-# to waybar and fuzzel; see the notes.
-noctalia

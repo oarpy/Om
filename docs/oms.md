@@ -5,11 +5,12 @@ pacman-based system. It is an independent module: it needs only OM's shared
 layer (`core/lib` + `core/tui`), never OMI, and it does not assume the system
 was installed with OMI.
 
-> **Status: phase 4.1 (stock environments).** Umbriel, Niri and Hyprland can
-> be installed with the programs their default configuration expects. OMS
-> writes **no configuration** for them yet and there is **no visual identity**
-> yet: both need decisions that are still open; see
-> [Open decisions](#open-decisions).
+> **Status: phase 4.3 (environments and the Oms shell).** Umbriel, Niri
+> and Hyprland can be installed with the programs their default
+> configuration expects, and OM has its own desktop shell, **Oms**, built
+> from the sources in this repository. **Nothing here has been installed on a real system
+> yet**: the flows are covered by tests with doubles and by dry runs. OMS
+> writes no compositor configuration; see [Open points](#open-points).
 
 ## Usage
 
@@ -23,6 +24,9 @@ modules/oms/main.sh [options] [command]
 |---|---|
 | `status` | print the system overview and the state of every component |
 | `--dry-run` | simulate: show what would be done without changing anything |
+
+The AI subsystem (AI agents, Engram, skills, agents and orchestrators) has
+its own document: [ai.md](ai.md).
 
 OMS runs as your normal user. Packages are installed with
 `sudo pacman -S --needed`, which asks for your password itself; OMS never
@@ -54,6 +58,10 @@ directory with data only:
 ├── packages/required.list   packages the component needs
 ├── packages/optional.list   packages offered but not required
 ├── config/                  files deployed under ~/.config/
+├── git/<name>.conf          a git repository pinned to a commit
+├── downloads/<name>.conf    a file or archive pinned by SHA-256
+├── builds/<name>.conf       a program built from sources in this module
+├── trees/<name>.conf        a directory of this module installed elsewhere
 └── notes.txt                what to know after applying (shown by OMS)
 ```
 
@@ -62,15 +70,20 @@ directory with data only:
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `description` | required; `id` must equal the directory name |
-| `type` | `environment` or `component` |
+| `type` | `environment`, `component`, `tool`, or the AI kinds `skill`, `agent`, `orchestrator` |
 | `order` | position in the lists |
 | `available` | `true` or `false`, with `unavailable_reason` when false |
 | `session` | (environments) `XDG_CURRENT_DESKTOP` names, comma-separated |
 | `detect_package` | (environments) the package that means "installed" |
 | `requires` | other components applied together with this one, comma-separated |
 
-Components are discovered in `modules/oms/environments/` and
-`modules/oms/packages/` (shared package sets). Invalid ones are skipped and
+Components are discovered in `modules/oms/environments/`,
+`modules/oms/packages/` (shared package sets), `modules/oms/appearance/` and
+the AI directories under `modules/oms/ai/`.
+
+**File destinations.** `config/` goes to `~/.config/`. Other subsystems
+register "file providers" that map a component's files to other absolute
+destinations; the AI subsystem uses one to reach each agent's directories. Invalid ones are skipped and
 listed by `status`.
 
 **Requirements.** A component is inspected and applied together with the
@@ -85,7 +98,7 @@ could go stale:
 
 | State | Meaning |
 |---|---|
-| Up to date | every required package is installed and every file is identical |
+| Up to date | every required package is installed, every pinned source is in place and every file is identical |
 | Partially applied | some packages or files are in place |
 | Not applied | none are |
 
@@ -97,8 +110,9 @@ Optional packages never change the state.
 (default no), and asks for confirmation (default no). Then it:
 
 1. installs only the missing packages (`pacman --needed`)
-2. deploys only the files that differ, with mode 0644
-3. shows the component's notes as next steps
+2. fetches and verifies the pinned sources that are not in place
+3. deploys only the files that differ, with mode 0644
+4. shows the component's notes as next steps
 
 If a **required** package is not in your sync databases (the system needs an
 update, or the mirror lags behind the official repositories), OMS says which
@@ -111,6 +125,96 @@ A file that already exists and differs is first copied to
 Applying twice does nothing the second time. If the package installation
 fails or is cancelled, no file is written.
 
+### Pinned sources
+
+Software without a package in the official repositories can be declared as
+a pinned source. OMS never runs a remote installer and never follows
+"latest".
+
+| Kind | Manifest | Pinned by | In place when |
+|---|---|---|---|
+| git | `git/<name>.conf`: `url`, `commit`, `root`, `dest` | full commit id | the checkout's `HEAD` is that commit |
+| file | `downloads/<name>.conf` with `type=file`: `url`, `sha256`, `root`, `dest`, `mode` | SHA-256 | the installed file has that SHA-256 |
+| archive | `downloads/<name>.conf` with `type=archive`: `url`, `sha256`, `root`, `dest`, `members` | SHA-256 | `<dest>/.om-source` holds that SHA-256 |
+| archive-file | same, with `type=archive-file`: the first file matching `members` is installed **as** `dest` with `mode` (a binary inside a tarball) | SHA-256 of the archive | a record in `~/.local/share/om/oms/state/` holds the archive's SHA-256 and the installed file's SHA-256, and the file on disk still has it |
+
+| go build | `builds/<name>.conf` with `type=go`: `source`, `package`, `root`, `dest`, `mode` | a checksum of the whole source tree | a record holds that checksum and the built file's SHA-256, and the file on disk still has it |
+
+`trees/<name>.conf` (`source`, `root`, `dest`, `exclude`) is not a download:
+it installs a directory of the OMS module file by file, like `config/`.
+Long file lists are summarized on screen.
+
+- `url` and `sha256` can be given per machine (`uname -m`):
+  `url_x86_64`, `sha256_x86_64`, `url_aarch64`, …
+- `members` are glob patterns of the files to install from the archive,
+  flattened into `dest`. Archives are unpacked with `bsdtar`.
+- Roots: `bin` is `/usr/local/bin` (written with `sudo install` when it is
+  not writable), `fonts` is `~/.local/share/fonts`, `src` is `~/.local/src`.
+- Only https URLs are accepted. A download whose checksum differs is
+  deleted and nothing is installed.
+- A manifest that is unsafe or has no download for this machine **blocks**
+  the component, and the reason is shown.
+
+### Oms shell
+
+The **Oms shell** is OM's own desktop shell: bar, launcher, notifications,
+wallpapers and themes, built on Quickshell, for **Hyprland and Niri**. Its
+sources live in this repository, in `modules/oms/shell/`. It drives the
+compositor through **omctl**, whose sources are in `modules/oms/omctl/`.
+
+Both are free software under the **GNU AGPL v3** and are modified versions
+of existing programs. Each directory has a `LICENSE` and a `NOTICE` file
+that state it. **The license requires those two files to be kept.**
+
+The `oms-shell` component installs everything from this repository:
+
+| Piece | Source | How |
+|---|---|---|
+| 55 packages | official repositories | pacman |
+| Shell files → `~/.local/src/oms` | `modules/oms/shell/` (without the backend sources) | copied file by file, with backups |
+| `oms` → `/usr/local/bin` | `modules/oms/shell/backend` | built with `go build`; Go fetches the third-party modules and verifies them against `go.sum` |
+| `omctl` → `/usr/local/bin` | `modules/oms/omctl` | built with `go build`, like `oms` |
+| Phosphor Icons and League Gothic → `~/.local/share/fonts/om/` | their upstream archives | pinned SHA-256 |
+
+Six extra languages for text recognition are optional packages. No prebuilt
+binary is downloaded.
+
+**Versions.** The Oms shell and omctl are both at **1.0.0**
+(`modules/oms/shell/version` and `modules/oms/omctl/VERSION`). The build
+stamps them, so `oms version` and `omctl version` report them.
+
+**The four themes.** The shell derives its colours from the wallpaper, so
+each theme is one of the four wallpapers in `assets/wallpapers_example`:
+`oms-red`, `oms-mono`, `oms-retro-dark` and `oms-retro-light`. They are
+original images with the Om logo, generated by `scripts/shell-wallpapers.sh`.
+The only preset is `Oms Default` and the only fixed colour set is Gruvbox.
+
+What OMS deliberately does **not** do, and the notes tell the user:
+
+- Connect the shell to the compositor: `oms install hyprland` or
+  `oms install niri` appends one line to the compositor's configuration.
+- Change services, or add the user to the `input` group that `omctl` may
+  need.
+
+Things to know:
+
+- **Compiled and tested, never started.** Both programs build, `go vet` is
+  clean and their Go tests pass; QML and JSON syntax were checked
+  (`make shell-check`). Neither has been run on a desktop.
+- **It does not support Umbriel.** On Umbriel the shell is still Noctalia.
+- The shell does not update itself and contacts no update server; it is
+  updated through OM.
+- Mods declare the shell versions they support against Oms's own version.
+- Starting the shell stops other notification daemons and starts EasyEffects.
+
+Maintenance scripts:
+
+- `scripts/shell-wallpapers.sh`
+- `scripts/shell-check.sh` (`make shell-check`): builds, vets and tests both
+  programs, and checks QML and JSON syntax. Go runs with a scrubbed
+  environment, because some of their tests act on the real desktop when
+  they can reach it.
+
 ### Environments
 
 Each environment installs its compositor plus the programs its **packaged
@@ -121,8 +225,8 @@ default configuration and from the Arch package pages.
 | Environment | Required | Optional |
 |---|---|---|
 | Umbriel | `umbriel`, `kitty`, `noctalia` | `upower`, `power-profiles-daemon` |
-| Niri | `niri`, `alacritty`, `fuzzel`, `waybar`, `swaylock`, `xdg-desktop-portal-gtk`, `xdg-desktop-portal-gnome` | `mako`, `swaybg`, `xwayland-satellite`, `noctalia` |
-| Hyprland | `hyprland`, `xdg-desktop-portal-hyprland`, `kitty`, `hyprlauncher` | `dolphin`, `hyprshutdown`, `waybar`, `hyprpaper`, `noctalia` |
+| Niri | `niri`, `alacritty`, `fuzzel`, `waybar`, `swaylock`, `xdg-desktop-portal-gtk`, `xdg-desktop-portal-gnome` | `mako`, `swaybg`, `xwayland-satellite` |
+| Hyprland | `hyprland`, `xdg-desktop-portal-hyprland`, `kitty`, `hyprlauncher` | `dolphin`, `hyprshutdown`, `waybar`, `hyprpaper` |
 
 All three require **Desktop base**: PipeWire (`pipewire`, `pipewire-pulse`,
 `pipewire-alsa`, `wireplumber`), `playerctl`, `brightnessctl`, `polkit`,
@@ -148,19 +252,19 @@ OMS installs no display manager.
 **Manage with OMS** stores the chosen environment in the settings. Nothing
 uses it yet.
 
-## Open decisions
+## Open points
 
-The rest of phase 4 needs decisions that this project has not made:
-
-1. **Desktop shell and visual identity.** Not chosen yet.
-   [Noctalia](https://docs.noctalia.dev/noctalia/v5.7.0/) is packaged in
-   `[extra]`, documents Umbriel, Niri and Hyprland, and is what Umbriel's
-   defaults expect.
-2. **Compositor configuration.** OMS can deploy configuration files, but the
-   project has not defined what they should contain, and each file must be
-   validated with its compositor (`umbriel config validate`, `niri validate`,
-   Hyprland's config check), which needs the compositors installed.
-3. **Themes, wallpapers, fonts, icons and applications** are not specified.
+- **Nothing has run on a real system.** Applying an environment or the Oms
+  shell needs a first real run to confirm it.
+- **Umbriel has no OM shell.** The Oms shell does not support it.
+- **The Oms shell has never been started.** Its backend builds and passes
+  its tests, but nothing was checked on a running desktop.
+- **Compositor configuration.** OMS can deploy configuration files, but
+  their content is not defined, and each file must be validated with its
+  compositor, which needs the compositors installed.
+- **Icons and applications** are not specified.
+- **License.** `modules/oms/shell/` and `modules/oms/omctl/` are AGPL-3.0. The rest of the OM
+  repository has no license file yet.
 
 ## Settings
 
@@ -171,6 +275,7 @@ warning in the log.
 | Key | Value |
 |---|---|
 | `environment` | id of the environment OMS manages |
+| `ai_targets` | AI agents OMS sets up: empty (all installed), `none`, or a comma list |
 
 ## Layout
 
@@ -180,9 +285,15 @@ modules/oms/
 ├── config.sh               paths
 ├── settings.sh             user settings
 ├── detect.sh               running and installed environments
-├── components/             registry.sh (discovery), manager.sh (inspect, apply)
-├── tui/                    menu.sh, status.sh, components.sh
-└── environments/<id>/      component.conf, packages/, config/
+├── components/             registry.sh (discovery), sources.sh (pinned sources),
+│                           manager.sh (inspect, apply)
+├── ai/                     the AI subsystem (see ai.md)
+├── tui/                    menu.sh, status.sh, components.sh, ai.sh
+├── environments/<id>/      Umbriel, Niri, Hyprland
+├── packages/<id>/          shared package sets (desktop-base)
+├── appearance/<id>/        visual identity (oms-shell)
+├── shell/                  the Oms shell sources (AGPL-3.0, see NOTICE)
+└── omctl/                  the compositor IPC tool (AGPL-3.0, see NOTICE)
 ```
 
 Package queries, installation, file deployment and `key=value` files come
@@ -192,10 +303,13 @@ from the shared layer: `om::pkg::*`, `om::fs::*` and `om::kv::*`.
 
 | Variable | Default |
 |---|---|
-| `OMS_COMPONENT_PATHS` | `modules/oms/environments` (colon-separated directories) |
+| `OMS_COMPONENT_PATHS` | the `environments`, `packages` and `appearance` directories (colon-separated) |
+| `OMS_BIN_DIR` | `/usr/local/bin` (the `bin` root) |
+| `OMS_MACHINE` | `uname -m` |
 
-The tests put fake `pacman` and `sudo` commands first in `PATH`
-(`tests/fixtures/core/bin`), so no test can reach the real ones.
+The tests put fake `pacman`, `sudo` and `curl` commands first in `PATH`
+(`tests/fixtures/core/bin`), so no test can reach the real ones or the
+network. `git` is real, redirected to a local repository.
 
 ## Known limitations
 

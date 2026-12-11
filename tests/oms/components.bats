@@ -80,7 +80,7 @@ setup() {
     unset OMS_COMPONENT_PATHS
     oms::registry::load
 
-    [ "${OMS_COMPONENT_IDS[*]}" = "umbriel niri hyprland desktop-base" ]
+    [ "${OMS_COMPONENT_IDS[*]}" = "umbriel niri hyprland desktop-base oms-shell engram om-status om-explorer om-doctor om-omakase" ]
     [ "${#OMS_COMPONENT_ERRORS[@]}" -eq 0 ]
     for id in umbriel niri hyprland; do
         [ "$(oms::registry::get "$id" available)" = "true" ]
@@ -94,7 +94,7 @@ setup() {
     [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" pipewire "*" umbriel kitty noctalia "* ]]
     oms::component::inspect niri
     [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" niri alacritty fuzzel waybar swaylock "* ]]
-    [[ " ${OMS_INSPECT_OPTIONAL[*]} " == *" noctalia "* ]]
+    [[ " ${OMS_INSPECT_OPTIONAL[*]} " == *" mako swaybg xwayland-satellite "* ]]
     oms::component::inspect hyprland
     [[ " ${OMS_INSPECT_REQUIRED[*]} " == *" hyprland xdg-desktop-portal-hyprland kitty hyprlauncher "* ]]
     [ "${#OMS_INSPECT_FILES[@]}" -eq 0 ]
@@ -130,8 +130,8 @@ setup() {
     [ "${OMS_INSPECT_REQUIRED[*]}" = "demo-wm demo-portal" ]
     [ "${OMS_INSPECT_REQUIRED_MISSING[*]}" = "demo-wm demo-portal" ]
     [ "${OMS_INSPECT_OPTIONAL_MISSING[*]}" = "demo-extra" ]
-    [ "${OMS_INSPECT_FILES[*]}" = "demo/demo.conf demo/sub/nested.conf" ]
-    [ "${OMS_INSPECT_FILES_CREATE[*]}" = "demo/demo.conf demo/sub/nested.conf" ]
+    [ "${OMS_INSPECT_FILES[*]}" = "${CONFIG}/demo/demo.conf ${CONFIG}/demo/sub/nested.conf" ]
+    [ "${OMS_INSPECT_FILES_CREATE[*]}" = "${CONFIG}/demo/demo.conf ${CONFIG}/demo/sub/nested.conf" ]
 }
 
 @test "inspect: partial and applied states; optional packages do not count" {
@@ -146,7 +146,7 @@ setup() {
     printf 'mine\n' >"${CONFIG}/demo/sub/nested.conf"
     oms::component::inspect demo-env
     [ "$OMS_INSPECT_STATE" = "partial" ]
-    [ "${OMS_INSPECT_FILES_UPDATE[*]}" = "demo/sub/nested.conf" ]
+    [ "${OMS_INSPECT_FILES_UPDATE[*]}" = "${CONFIG}/demo/sub/nested.conf" ]
     [ "${#OMS_INSPECT_FILES_CREATE[@]}" -eq 0 ]
 
     cp "${OM_FIXTURES}/oms/components/demo-env/config/demo/sub/nested.conf" "${CONFIG}/demo/sub/"
@@ -249,7 +249,7 @@ setup() {
 
     [ "${OMS_INSPECT_REQUIRED[*]}" = "demo-tool-pkg demo-suite-pkg" ]
     [ "${OMS_INSPECT_OPTIONAL[*]}" = "demo-suite-extra" ]
-    [ "${OMS_INSPECT_FILES[*]}" = "suite/suite.conf" ]
+    [ "${OMS_INSPECT_FILES[*]}" = "${CONFIG}/suite/suite.conf" ]
     [ "$OMS_INSPECT_STATE" = "absent" ]
 }
 
