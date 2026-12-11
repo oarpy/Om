@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # scripts/check-packages.sh — checks that every package OMI installs exists
 # in the official Arch repositories (core, extra, multilib).
+# Packages listed only by distributions with their own repositories
+# (distro.conf: pacstrap_keyring=host, e.g. CachyOS) cannot be checked here
+# and are reported as UNCHECKED without failing.
 # Requires: Bash >= 4.4, pacman with synced databases (read-only queries).
 # Usage: scripts/check-packages.sh
 #
@@ -18,32 +21,55 @@ if ! command -v pacman >/dev/null 2>&1; then
     exit 2
 fi
 
-declare -A seen=()
+declare -A seen=() official_required=()
 packages=()
 
+# add <name> <official:0|1>
 add() {
-    local name="$1"
-    [[ -n "$name" && -z "${seen[$name]:-}" ]] || return 0
-    seen["$name"]=1
-    packages+=("$name")
+    local name="$1" official="$2"
+    [[ -n "$name" ]] || return 0
+    if [[ -z "${seen[$name]:-}" ]]; then
+        seen["$name"]=1
+        packages+=("$name")
+        official_required["$name"]=0
+    fi
+    (( official )) && official_required["$name"]=1
+    return 0
+}
+
+# Whether the packages of a list must come from the official repositories.
+official_for() {
+    local file="$1" distro_dir
+    case "$file" in
+        "${omi}"/distros/*)
+            distro_dir="${file%/packages/*}"
+            if grep -qx 'pacstrap_keyring=host' "${distro_dir}/distro.conf" 2>/dev/null; then
+                printf '0'
+                return
+            fi
+            ;;
+    esac
+    printf '1'
 }
 
 for list in "${omi}"/distros/*/packages/*.list "${omi}"/environments/*/packages.list; do
     [[ -f "$list" ]] || continue
+    official="$(official_for "$list")"
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%%#*}"
         line="${line//[[:space:]]/}"
-        add "$line"
+        add "$line" "$official"
     done <"$list"
 done
 
 for extras in "${omi}"/distros/*/packages/extras.conf; do
     [[ -f "$extras" ]] || continue
+    official="$(official_for "$extras")"
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
         [[ -z "$key" || "$key" == \#* ]] && continue
         IFS=',' read -r -a names <<<"$value"
         for name in "${names[@]}"; do
-            add "${name//[[:space:]]/}"
+            add "${name//[[:space:]]/}" "$official"
         done
     done <"$extras"
 done
@@ -61,6 +87,8 @@ for name in "${packages[@]}"; do
     done
     if [[ -n "$official" ]]; then
         printf 'ok       %-24s %s\n' "$name" "$official"
+    elif [[ "${official_required[$name]}" == "0" ]]; then
+        printf 'UNCHECKED %-23s distribution repository (%s)\n' "$name" "${repos[*]:-not configured here}"
     elif (( ${#repos[@]} == 0 )); then
         printf 'MISSING  %s\n' "$name"
         failed=1

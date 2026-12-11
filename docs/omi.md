@@ -4,9 +4,9 @@ OMI installs a supported Linux distribution through a guided TUI. It is an
 independent module: it needs only OM's shared layer (`core/lib` +
 `core/tui`) and never OMS.
 
-> **Status: phase 2.5.** The wizard builds an installation plan and
-> **Install** runs the installation engine, with the Minimal, Desktop (KDE
-> Plasma) and Tiling (Sway) profiles. Simulation is fully covered by
+> **Status: phase 2.6.** The wizard builds an installation plan and
+> **Install** runs the installation engine for Arch Linux and CachyOS, with
+> the Minimal, Desktop (KDE Plasma) and Tiling (Sway) profiles. Simulation is fully covered by
 > tests. **Real installations have not been validated on a real machine or
 > VM yet**, so they also require `--experimental-install`.
 
@@ -41,7 +41,7 @@ system-changing command goes through `om::exec::run` in dry-run mode.
 
 | # | Step | Source of choices | Notes |
 |---|---|---|---|
-| 1 | Distribution | `distros/*/distro.conf` | CachyOS and Omarchy are listed but unavailable until 2.6/2.7 |
+| 1 | Distribution | `distros/*/distro.conf` | Arch Linux and CachyOS; Omarchy is listed but unavailable until 2.7 |
 | 2 | Keyboard layout | `*.map.gz` under `/usr/share/kbd/keymaps` | loaded in the live console right away (installation mode only) |
 | 3 | Language | UTF-8 entries of `/usr/share/i18n/SUPPORTED` | |
 | 4 | Time zone | `/usr/share/zoneinfo/zone1970.tab` + `UTC` | filterable list |
@@ -168,6 +168,47 @@ which is never logged.
 target. It also closes the LUKS volume and reports the step and the
 transcript. The disk may be partially written.
 
+## Distributions
+
+| | Arch Linux | CachyOS |
+|---|---|---|
+| Repositories | the live ISO's | CachyOS optimized repositories for the CPU level, above `[core]` |
+| Kernel | `linux` | `linux-cachyos` |
+| Default file system | ext4 | btrfs |
+| pacstrap keyring | fresh (`pacstrap -K`) | copied from the live system (holds the CachyOS key) |
+| Extra packages | none | `cachyos-keyring`, the mirror lists, `cachyos-settings` |
+
+**CachyOS repositories.** OMI follows the **manual** method of the CachyOS
+wiki ([Optimized repositories](https://wiki.cachyos.org/features/optimized_repos/),
+"Adding Our Repositories to an Existing Arch Linux Install"). It never runs
+the `cachyos-repo.sh` script, because OM does not execute unverified remote
+scripts.
+
+1. In the live system it imports and locally signs the key
+   `F3B607488DB35A47` from `keyserver.ubuntu.com`.
+2. It temporarily adds `[cachyos]` with
+   `Server = https://mirror.cachyos.org/repo/$arch/$repo`.
+3. It installs `cachyos-keyring` and the mirror lists from that repository;
+   pacman verifies them with the imported key.
+4. It replaces the temporary block with the sections for the CPU level,
+   placed right before `[core]`:
+
+   | CPU level | Sections |
+   |---|---|
+   | x86-64-v4 | `[cachyos-v4]`, `[cachyos-core-v4]`, `[cachyos-extra-v4]`, `[cachyos]` |
+   | x86-64-v3 | `[cachyos-v3]`, `[cachyos-core-v3]`, `[cachyos-extra-v3]`, `[cachyos]` |
+   | older | `[cachyos]` |
+
+   The level is read from `/lib/ld-linux-x86-64.so.2 --help`. v4 also requires
+   the `avx512f` CPU flag, because the CachyOS wiki warns that some Intel CPUs
+   report v4 without being able to run AVX-512. The `znver4` repositories are
+   not used yet (Zen 4/5 get v4).
+5. After `pacstrap`, the same sections are written to the new system's
+   `/etc/pacman.conf` and its keyring is populated.
+
+Blocks are written between `# BEGIN/END OMI repositories` markers, so
+running the step again replaces them instead of duplicating them.
+
 ## Environment profiles
 
 Profiles install **stock** packages from the official repositories, with no
@@ -254,6 +295,8 @@ A wizard step is a function `omi::step::<name>` that returns `0` (next),
 | `OMI_DEV_ROOT` | empty (prefix for `/dev/disk/by-*`) |
 | `OMI_MIN_DISK_BYTES` | `21474836480` (20 GiB) |
 | `OMI_TARGET` | `/mnt` |
+| `OMI_LDSO` | `/lib/ld-linux-x86-64.so.2` (CPU level for CachyOS) |
+| `OMI_LIVE_PACMAN_CONF` | `/etc/pacman.conf` |
 
 The tests put a fake `lsblk` first in `PATH` (`tests/fixtures/omi/bin`) and
 use a fake `/dev/disk` tree (`tests/fixtures/omi/devroot`).

@@ -9,7 +9,12 @@ omi::install::step::packages() {
     local -a packages=()
 
     omi::packages::collect packages || return 1
-    om::exec::run -- pacstrap -K "$OMI_TARGET" "${packages[@]}"
+    if [[ "$(omi::catalog::distro "$(omi::plan::get distro)" pacstrap_keyring)" == "host" ]]; then
+        # Copies the live keyring, which holds the extra repository key.
+        om::exec::run -- pacstrap "$OMI_TARGET" "${packages[@]}"
+    else
+        om::exec::run -- pacstrap -K "$OMI_TARGET" "${packages[@]}"
+    fi
 }
 
 omi::install::step::fstab() {

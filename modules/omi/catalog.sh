@@ -9,6 +9,10 @@
 # distro.conf:      id name description available [unavailable_reason]
 #                   environments bootloaders default_bootloader
 #                   filesystems default_filesystem          (when available)
+#                   [kernel]            kernel package / image name (default: linux)
+#                   [pacstrap_keyring]  fresh (pacstrap -K) | host (copy the live
+#                                       system's keyring; needed for third-party
+#                                       repositories signed with an extra key)
 # environment.conf: id name description order available [unavailable_reason]
 #                   [services]  (comma list enabled on the installed system)
 #
@@ -130,10 +134,17 @@ omi::catalog::_load_distro() {
         done
         [[ " ${items[*]} " == *" ${entry[default_filesystem]:-} "* ]] \
             || { omi::catalog::_error "$conf" "default_filesystem must be one of the filesystems"; return 1; }
+
+        entry[kernel]="${entry[kernel]:-linux}"
+        [[ "${entry[kernel]}" =~ ^[a-z0-9][a-z0-9._+-]*$ ]] \
+            || { omi::catalog::_error "$conf" "invalid kernel '${entry[kernel]}'"; return 1; }
+        entry[pacstrap_keyring]="${entry[pacstrap_keyring]:-fresh}"
+        [[ "${entry[pacstrap_keyring]}" == "fresh" || "${entry[pacstrap_keyring]}" == "host" ]] \
+            || { omi::catalog::_error "$conf" "pacstrap_keyring must be fresh or host"; return 1; }
     fi
 
     for field in id name description available unavailable_reason environments bootloaders \
-        default_bootloader filesystems default_filesystem; do
+        default_bootloader filesystems default_filesystem kernel pacstrap_keyring; do
         OMI_DISTROS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMI_DISTRO_IDS+=("$id")

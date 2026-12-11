@@ -28,14 +28,16 @@ omi::install::step::bootloader() {
 }
 
 omi::install::_systemd_boot() {
-    local cmdline
+    local cmdline kernel title
     cmdline="$(omi::install::cmdline)" || return 1
+    kernel="$(omi::catalog::distro "$(omi::plan::get distro)" kernel)"
+    title="$(omi::catalog::distro "$(omi::plan::get distro)" name)"
 
     omi::install::chroot bootctl install || return 1
     omi::install::write_file /boot/loader/loader.conf 0644 \
         "default arch.conf"$'\n'"timeout 3"$'\n'"console-mode max"$'\n'"editor no"$'\n' || return 1
     omi::install::write_file /boot/loader/entries/arch.conf 0644 \
-        "title   Arch Linux"$'\n'"linux   /vmlinuz-linux"$'\n'"initrd  /initramfs-linux.img"$'\n'"options ${cmdline}"$'\n'
+        "title   ${title}"$'\n'"linux   /vmlinuz-${kernel}"$'\n'"initrd  /initramfs-${kernel}.img"$'\n'"options ${cmdline}"$'\n'
 }
 
 omi::install::_grub() {

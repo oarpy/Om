@@ -11,10 +11,11 @@ setup() {
     om_load_omi
 }
 
-@test "catalog: Arch is available; CachyOS and Omarchy are listed as unavailable" {
+@test "catalog: Arch and CachyOS are available; Omarchy is listed as unavailable" {
     [ "${OMI_DISTRO_IDS[*]}" = "archlinux cachyos omarchy" ]
     [ "$(omi::catalog::distro archlinux available)" = "true" ]
-    [ "$(omi::catalog::distro cachyos available)" = "false" ]
+    [ "$(omi::catalog::distro cachyos available)" = "true" ]
+    [ "$(omi::catalog::distro omarchy available)" = "false" ]
     [ "$(omi::catalog::distro omarchy unavailable_reason)" = "coming in phase 2.7" ]
     [ "$(omi::catalog::default_distro)" = "archlinux" ]
     [ "${#OMI_CATALOG_ERRORS[@]}" -eq 0 ]
@@ -128,10 +129,10 @@ setup() {
     local -a errors=()
     omi::plan::reset
     omi::plan::set username alice
-    omi::plan::set distro cachyos
+    omi::plan::set distro omarchy
 
     omi::plan::validate errors || true
-    [[ "${errors[0]}" == "distro: cachyos is not available (coming in phase 2.6)" ]]
+    [[ "${errors[0]}" == "distro: omarchy is not available (coming in phase 2.7)" ]]
 }
 
 @test "plan: save and load round-trip, file is private and has no secrets" {

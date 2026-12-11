@@ -7,8 +7,8 @@ Linux-based systems. It coordinates two independent modules:
 - **OMS (OmShell)** — desktop environment and system customization.
 
 > **Status: Phase 2 — OMI in progress.** OM Core is complete. OMI has a
-> wizard, an installation plan and an installation engine for Arch Linux
-> (Minimal, KDE Plasma or Sway) that is tested in simulation. Real installations are experimental (not yet
+> wizard, an installation plan and an installation engine for Arch Linux and
+> CachyOS (Minimal, KDE Plasma or Sway) that is tested in simulation. Real installations are experimental (not yet
 > validated in a VM) and require `--experimental-install`; see
 > [docs/omi.md](docs/omi.md). OMS is still a placeholder.
 

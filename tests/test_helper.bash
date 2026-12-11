@@ -27,6 +27,8 @@ om_test_env() {
     # OMI disks: a fake lsblk and a fake /dev/disk tree (see fixtures/omi).
     export OMI_DEV_ROOT="${OM_FIXTURES}/omi/devroot"
     export OM_SYS_CPUINFO="${OM_FIXTURES}/omi/cpuinfo"
+    export OMI_LDSO="${OM_FIXTURES}/omi/bin/fake-ldso"
+    export OMI_LIVE_PACMAN_CONF="${OM_FIXTURES}/omi/pacman.conf"
     export PATH="${OM_FIXTURES}/omi/bin:${PATH}"
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
@@ -87,7 +89,8 @@ om_load_omi() {
         disks/probe.sh disks/layout.sh tui/wizard.sh tui/confirm-erase.sh tui/install.sh \
         installation/helpers.sh installation/engine.sh installation/preflight.sh \
         installation/storage.sh installation/base.sh installation/system.sh \
-        installation/bootloader.sh installation/finish.sh distros/archlinux/distro.sh; do
+        installation/bootloader.sh installation/finish.sh distros/archlinux/distro.sh \
+        distros/cachyos/distro.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"
     done

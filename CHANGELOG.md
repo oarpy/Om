@@ -5,6 +5,22 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added — OMI 0.6.0, CachyOS (phase 2.6)
+
+- CachyOS adapter. It follows the CachyOS wiki's manual repository method,
+  without running their script: key `F3B607488DB35A47`, bootstrap
+  `[cachyos]`, keyring and mirror lists, then the repositories for the CPU
+  level (v4 requires AVX-512) above `[core]`, in both the live and the new
+  system.
+- `linux-cachyos` kernel, `cachyos-settings`, btrfs by default.
+- Distribution metadata `kernel` (boot entries use `/vmlinuz-<kernel>`) and
+  `pacstrap_keyring` (`fresh` = `pacstrap -K`; `host` copies the live
+  keyring that holds the extra key).
+- `omi::pacman::with_repos`: idempotent insertion of repository sections
+  before `[core]`.
+- `check-packages` reports packages from distribution repositories as
+  UNCHECKED instead of failing.
+
 ### Added — OMI 0.5.0, environment profiles (phase 2.5)
 
 - **Desktop (KDE Plasma)**: `plasma-meta` with Konsole and Dolphin,

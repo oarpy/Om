@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Test double for /lib/ld-linux-x86-64.so.2 --help: reports the CPU levels
+# listed in OMI_TEST_LEVELS (default: v2 v3).
+printf 'Subdirectories of glibc-hwcaps directories, in priority order:\n'
+for level in ${OMI_TEST_LEVELS:-v3 v2}; do
+    printf '  x86-64-%s (supported, searched)\n' "$level"
+done

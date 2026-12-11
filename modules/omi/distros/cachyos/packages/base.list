@@ -1,0 +1,15 @@
+# Packages installed with pacstrap on every CachyOS system.
+# Repositories come from the CachyOS optimized repos (see distro.sh).
+base
+linux-cachyos
+linux-firmware
+sudo
+networkmanager
+nano
+man-db
+# CachyOS repository keyring, mirror lists and default system settings
+cachyos-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+cachyos-v4-mirrorlist
+cachyos-settings

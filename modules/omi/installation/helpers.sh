@@ -26,14 +26,59 @@ omi::install::chroot() {
 # Writes a file inside the target (parents created) without a shell.
 # Contents must never be secret: in simulation they are shown for review.
 omi::install::write_file() {
+    omi::install::write_live_file "${OMI_TARGET}$1" "$2" "$3"
+}
+
+# Same, for a file of the live system (absolute path), e.g. /etc/pacman.conf.
+omi::install::write_live_file() {
     local __wf_path="$1" __wf_mode="$2" __wf_content="$3" __wf_line
 
-    om::exec::run --stdin-var __wf_content -- install -D -m "$__wf_mode" /dev/stdin "${OMI_TARGET}${__wf_path}" \
+    om::exec::run --stdin-var __wf_content -- install -D -m "$__wf_mode" /dev/stdin "$__wf_path" \
         || return 1
     if om::exec::is_dry_run; then
         while IFS= read -r __wf_line; do
             printf '    | %s\n' "$__wf_line"
         done <<<"${__wf_content%$'\n'}"
+    fi
+}
+
+readonly OMI_PACMAN_BLOCK_BEGIN="# BEGIN OMI repositories"
+readonly OMI_PACMAN_BLOCK_END="# END OMI repositories"
+
+# omi::pacman::with_repos <pacman.conf text> <repository sections>
+#   Prints the configuration with the sections placed right before [core]
+#   (repositories listed first take precedence), between OMI markers. A block
+#   written earlier is replaced, so running it again is safe.
+omi::pacman::with_repos() {
+    local conf="$1" block="$2" line inserted=0 skipping=0 after_block=0
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" == "$OMI_PACMAN_BLOCK_BEGIN"* ]]; then
+            skipping=1
+            continue
+        fi
+        if (( skipping )); then
+            if [[ "$line" == "$OMI_PACMAN_BLOCK_END"* ]]; then
+                skipping=0
+                after_block=1
+            fi
+            continue
+        fi
+        # The blank line that followed an old block belongs to it.
+        if (( after_block )); then
+            after_block=0
+            [[ -z "$line" ]] && continue
+        fi
+        if (( ! inserted )) && [[ "$line" =~ ^\[core\][[:space:]]*$ ]]; then
+            printf '%s\n%s\n%s\n\n' "$OMI_PACMAN_BLOCK_BEGIN" "${block%$'\n'}" "$OMI_PACMAN_BLOCK_END"
+            inserted=1
+        fi
+        printf '%s\n' "$line"
+    done <<<"$conf"
+
+    if (( ! inserted )); then
+        om::log::error "pacman: no [core] section found"
+        return 1
     fi
 }
 
