@@ -9,7 +9,8 @@
 # distro.conf:      id name description available [unavailable_reason]
 #                   environments bootloaders default_bootloader
 #                   filesystems default_filesystem          (when available)
-# environment.conf: id name description order
+# environment.conf: id name description order available [unavailable_reason]
+#                   [services]  (comma list enabled on the installed system)
 #
 # Public API:
 #   omi::catalog::load <omi_dir>
@@ -72,7 +73,7 @@ omi::catalog::_load_env() {
     local error=""
 
     om::kv::parse "$conf" entry error || { omi::catalog::_error "$conf" "$error"; return 1; }
-    for field in id name description order; do
+    for field in id name description order available; do
         [[ -n "${entry[$field]:-}" ]] || { omi::catalog::_error "$conf" "missing '${field}'"; return 1; }
     done
     id="${entry[id]}"
@@ -81,9 +82,11 @@ omi::catalog::_load_env() {
         || { omi::catalog::_error "$conf" "id must match its directory"; return 1; }
     om::validate::positive_int "${entry[order]}" \
         || { omi::catalog::_error "$conf" "order must be a positive integer"; return 1; }
+    om::validate::bool "${entry[available]}" \
+        || { omi::catalog::_error "$conf" "available must be true or false"; return 1; }
 
-    for field in id name description order; do
-        OMI_ENVS["${id}:${field}"]="${entry[$field]}"
+    for field in id name description order available unavailable_reason services; do
+        OMI_ENVS["${id}:${field}"]="${entry[$field]:-}"
     done
 }
 

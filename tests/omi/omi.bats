@@ -12,9 +12,9 @@ setup() {
 
 # Answers for a complete wizard run in plain mode:
 # distro 1, keep keymap/locale/time zone/host name, user alice + password,
-# environment 2 (desktop), boot loader 2 (grub), disk 1 (sda),
+# environment 1 (minimal), boot loader 2 (grub), disk 1 (sda),
 # file system 2 (btrfs), encryption 2 (LUKS) + passphrase.
-WIZARD_INPUT=$'1\n\n\n\n\nalice\nhunter22\nhunter22\n2\n2\n1\n2\n2\nluks-pass-99\nluks-pass-99\n'
+WIZARD_INPUT=$'1\n\n\n\n\nalice\nhunter22\nhunter22\n1\n2\n1\n2\n2\nluks-pass-99\nluks-pass-99\n'
 # Shortest complete run: no encryption.
 QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
 
@@ -68,7 +68,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     grep -qx 'timezone=UTC' "$PLAN"
     grep -qx 'hostname=om' "$PLAN"
     grep -qx 'username=alice' "$PLAN"
-    grep -qx 'environment=desktop' "$PLAN"
+    grep -qx 'environment=minimal' "$PLAN"
     grep -qx 'bootloader=grub' "$PLAN"
     grep -qx 'disk=/dev/disk/by-id/ata-TEST_SSD_500_S1' "$PLAN"
     grep -qx 'filesystem=btrfs' "$PLAN"
@@ -114,10 +114,10 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     [[ "$output" == *"== Installation summary =="* ]]
     [[ "$output" == *"Host name        testbox"* ]]
     [[ "$output" == *"User account     alice (password not set)"* ]]
-    [[ "$output" == *"Environment      Desktop (KDE Plasma)"* ]]
+    [[ "$output" == *"Environment      Minimal"* ]]
     [[ "$output" == *"Disk             TEST SSD 500  465.7 GiB  sata (erased)"* ]]
     [[ "$output" == *"Storage          btrfs, encrypted (passphrase not set)"* ]]
-    [[ "$output" == *"Install [unavailable: The installation engine arrives in phase 2.4]"* ]]
+    [[ "$output" == *"12) Install (simulation) - Rehearse every installation step; nothing is changed"* ]]
     [[ "$output" != *"Distribution - step"* ]]
 }
 
@@ -154,7 +154,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 3 ]
     [[ "$output" == *"OM shared library not found"* ]]
 
-    printf '# an old shared layer without the 0.3.0 API\n' >"${fake}/shared.sh"
+    printf '# an old shared layer without the 0.4.0 API\n' >"${fake}/shared.sh"
     OM_LIB_DIR="$fake" run "$copy/main.sh" --version
     [ "$status" -eq 3 ]
     [[ "$output" == *"too old"* ]]
@@ -201,4 +201,37 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n'
     run "$OMI" --plan "$PLAN" </dev/null
     [ "$status" -eq 2 ]
     [[ "$output" == *"disk: /dev/disk/by-id/ata-ELSEWHERE is not present on this system"* ]]
+}
+
+@test "omi: Install from the summary runs the whole simulated installation" {
+    # summary: 12 = Install -> passwords -> ERASE sda -> result; 13 = exit -> y
+    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" \
+        <<<$'12\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sda\n13\ny\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Erase disk (simulation: nothing will be erased)"* ]]
+    [[ "$output" == *"[1/14] Checking the system"* ]]
+    [[ "$output" == *"[14/14] Finishing"* ]]
+    [[ "$output" == *"[Simulation complete]"* ]]
+
+    local transcript
+    transcript="$(ls "${XDG_DATA_HOME}/om/omi/"install-*.log)"
+    grep -qF "[dry-run] sgdisk --zap-all /dev/disk/by-id/ata-TEST_SSD_500_S1" "$transcript"
+    run grep -c -e secret1 -e luks-pass-1 "$transcript"
+    [ "$output" = "0" ]
+}
+
+@test "omi: a wrong erase confirmation runs nothing" {
+    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" \
+        <<<$'12\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sdb\n13\ny\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Nothing was changed"* ]]
+    [[ "$output" != *"[1/14]"* ]]
+    run ls "${XDG_DATA_HOME}/om/omi/"
+    [[ "$output" != *"install-"* ]]
+}
+
+@test "omi: --experimental-install is accepted and still simulates off the live ISO" {
+    run "$OMI" --experimental-install --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'13\ny\n'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"SIMULATION - nothing will be changed"* ]]
 }

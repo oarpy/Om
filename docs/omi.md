@@ -4,10 +4,10 @@ OMI installs a supported Linux distribution through a guided TUI. It is an
 independent module: it needs only OM's shared layer (`core/lib` +
 `core/tui`) and never OMS.
 
-> **Status: phase 2.3.** The wizard builds, validates and saves an
-> installation plan, including the target disk and the storage layout. The
-> installation engine (2.4) is not implemented yet, so **OMI does not install
-> or erase anything yet**.
+> **Status: phase 2.4.** The wizard builds an installation plan and
+> **Install** runs the installation engine. Simulation is fully covered by
+> tests. **Real installations have not been validated on a real machine or
+> VM yet**, so they also require `--experimental-install`.
 
 ## Usage
 
@@ -22,6 +22,7 @@ modules/omi/main.sh [options]
 | `--dry-run` | force simulation mode |
 | `--plan FILE` | load a saved plan and go straight to the summary |
 | `--export-plan FILE` | run the wizard, save the plan to `FILE` and exit |
+| `--experimental-install` | allow real installations (required until the engine is validated in a VM) |
 
 ## Modes
 
@@ -58,7 +59,8 @@ Navigation:
 
 The **summary** lists every value. Selecting a value re-opens its step. From
 the summary you can also save the plan to a file (default
-`~/.local/share/om/omi/plan.conf`). **Install** stays disabled until phase 2.4.
+`~/.local/share/om/omi/plan.conf`) and start **Install**; see
+[Installation](#installation).
 
 ## Disks
 
@@ -108,8 +110,65 @@ Partitions are addressed as `<stable id>-partN`.
 device, stable ID, serial, current contents and the layout. The user must
 type `ERASE <kernel name>` (for example `ERASE nvme0n1`); anything else,
 including empty input, cancels. It probes the disks again first, so a disk
-that became unusable in the meantime is refused. The **Install** action that
-uses it arrives with the engine in phase 2.4.
+that became unusable in the meantime is refused.
+
+## Installation
+
+**Install** passes these gates in order; any of them stops it:
+
+1. Missing secrets are asked. Plans loaded from a file have none.
+2. The plan is validated again, disks included, in the current mode.
+3. In installation mode, `--experimental-install` must have been given.
+4. The typed erase confirmation.
+
+The engine then runs 14 steps. Every command that changes the system goes
+through `om::exec::run`.
+
+| # | Step | What it does |
+|---|---|---|
+| 1 | preflight | checks root, live ISO, UEFI, network and required commands; enables NTP |
+| 2 | partition | `wipefs`, `sgdisk --zap-all`, GPT with ESP (`ef00`) and root (`8300`, or `8309` when encrypted) |
+| 3 | encrypt | `cryptsetup luksFormat` (LUKS2) and `open` as `omi-root`; the passphrase is passed through stdin, byte for byte |
+| 4 | format | FAT32 for the ESP, ext4 or btrfs for root |
+| 5 | mount | btrfs subvolumes with `noatime,compress=zstd`; ESP at `/boot` |
+| 6 | repositories | distribution hook (Arch uses the live ISO's mirrors) |
+| 7 | packages | `pacstrap -K`, see below |
+| 8 | fstab | `genfstab -U` |
+| 9 | system | time zone, clock, locale, keymap, host name, hosts; `sd-encrypt` hooks when encrypted; `mkinitcpio -P`; enables NetworkManager and `fstrim.timer` |
+| 10 | users | user in `wheel` with the hashed password (`chpasswd -e`), root locked, `/etc/sudoers.d/10-wheel` checked with `visudo` |
+| 11 | bootloader | systemd-boot (`bootctl install` plus a loader entry) or GRUB (`grub-install`, `grub-mkconfig`) |
+| 12 | environment | enables the profile's services |
+| 13 | post_install | distribution hook |
+| 14 | finalize | copies the transcript to `/var/log/omi/install.log`, unmounts, closes LUKS |
+
+**Kernel command line:**
+
+- Not encrypted: `root=UUID=<uuid> rw`.
+- Encrypted: `rd.luks.name=<luks-uuid>=omi-root root=/dev/mapper/omi-root rw`.
+- Btrfs also adds `rootflags=subvol=@`.
+
+**Packages** come from data files:
+
+- `distros/<id>/packages/base.list`
+- extras in `distros/<id>/packages/extras.conf`:
+  - `dosfstools`
+  - the file system tools
+  - `grub` + `efibootmgr` for GRUB
+  - `intel-ucode` or `amd-ucode`, depending on the CPU
+- `environments/<id>/packages.list`
+
+**Transcript.** Each run writes `~/.local/share/om/omi/install-<timestamp>.log`
+(mode 600). It holds step output, OMI's log lines, command output and, in
+simulation, every `[dry-run]` command together with the content of every
+file the installation would write. Secrets never appear: they travel on stdin,
+which is never logged.
+
+**Failures.** The engine stops at the first failing step and unmounts the
+target. It also closes the LUKS volume and reports the step and the
+transcript. The disk may be partially written.
+
+Environment profiles other than **Minimal** are listed but unavailable until
+phase 2.5.
 
 ## Plan file
 
@@ -150,9 +209,10 @@ modules/omi/
 ├── catalog.sh               distributions and environment profiles
 ├── plan/                    model.sh, validate.sh, sources.sh, secrets.sh
 ├── disks/                   probe.sh (detection, eligibility), layout.sh
-├── tui/                     wizard.sh, summary.sh, confirm-erase.sh, steps/<step>.sh
-├── distros/<id>/distro.conf
-└── environments/<id>/environment.conf
+├── tui/                     wizard.sh, summary.sh, confirm-erase.sh, install.sh, steps/<step>.sh
+├── installation/            engine.sh, helpers.sh and the step files
+├── distros/<id>/            distro.conf, distro.sh (hooks), packages/
+└── environments/<id>/       environment.conf, packages.list
 ```
 
 A wizard step is a function `omi::step::<name>` that returns `0` (next),
@@ -167,6 +227,7 @@ A wizard step is a function `omi::step::<name>` that returns `0` (next),
 | `OMI_ZONE_TAB` | `/usr/share/zoneinfo/zone1970.tab` |
 | `OMI_DEV_ROOT` | empty (prefix for `/dev/disk/by-*`) |
 | `OMI_MIN_DISK_BYTES` | `21474836480` (20 GiB) |
+| `OMI_TARGET` | `/mnt` |
 
 The tests put a fake `lsblk` first in `PATH` (`tests/fixtures/omi/bin`) and
 use a fake `/dev/disk` tree (`tests/fixtures/omi/devroot`).

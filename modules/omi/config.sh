@@ -35,6 +35,17 @@ OMI_ZONE_TAB="${OMI_ZONE_TAB:-/usr/share/zoneinfo/zone1970.tab}"
 # Smallest disk OMI accepts as installation target (20 GiB).
 OMI_MIN_DISK_BYTES="${OMI_MIN_DISK_BYTES:-21474836480}"
 
+# Mount point of the system being installed.
+OMI_TARGET="${OMI_TARGET:-/mnt}"
+
+# Device-mapper name of the encrypted root.
+readonly OMI_LUKS_NAME="omi-root"
+
+# Directory for installation transcripts (one file per run).
+omi::config::transcript_dir() {
+    printf '%s/om/omi' "${XDG_DATA_HOME:-${HOME}/.local/share}"
+}
+
 # Where "Save plan" proposes to write by default.
 omi::config::default_plan_path() {
     printf '%s/om/omi/plan.conf' "${XDG_DATA_HOME:-${HOME}/.local/share}"

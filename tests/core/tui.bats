@@ -55,3 +55,12 @@ render() {
     [ "${lines[0]}" = "aaa bbb" ]
     [ "${lines[1]}" = "ccc ddd" ]
 }
+
+@test "tui: wrap splits words longer than the width" {
+    render 'om::ui::wrap 8 "path: /a/very/long/path end" out; printf "%s\n" "${out[@]}"'
+    [ "$status" -eq 0 ]
+    [ "${lines[0]}" = "path:" ]
+    [ "${lines[1]}" = "/a/very/" ]
+    [ "${lines[2]}" = "long/pat" ]
+    [ "${lines[3]}" = "h end" ]
+}

@@ -6,11 +6,11 @@ Linux-based systems. It coordinates two independent modules:
 - **OMI (OmInstaller)** — operating system installation.
 - **OMS (OmShell)** — desktop environment and system customization.
 
-> **Status: Phase 2 — OMI in progress.** OM Core is complete. OMI's wizard
-> builds, validates and saves an installation plan, including the target disk
-> and storage layout; the installation engine is next (see
-> [docs/omi.md](docs/omi.md)). OMS is still a placeholder. Nothing changes the
-> system yet.
+> **Status: Phase 2 — OMI in progress.** OM Core is complete. OMI has a
+> wizard, an installation plan and an installation engine for Arch Linux
+> that is tested in simulation. Real installations are experimental (not yet
+> validated in a VM) and require `--experimental-install`; see
+> [docs/omi.md](docs/omi.md). OMS is still a placeholder.
 
 ## Requirements
 

@@ -18,8 +18,13 @@ omi::step::environment() {
         omi::catalog::distro_allows "$distro" environments "$id" || continue
         ids+=("$id")
         labels+=("$(omi::catalog::env "$id" name)")
-        enabled+=(1)
-        hints+=("$(omi::catalog::env "$id" description)")
+        if [[ "$(omi::catalog::env "$id" available)" == "true" ]]; then
+            enabled+=(1)
+            hints+=("$(omi::catalog::env "$id" description)")
+        else
+            enabled+=(0)
+            hints+=("$(omi::catalog::env "$id" unavailable_reason)")
+        fi
     done
 
     om::nav::menu choice "$(omi::wizard::heading "Environment")" "$(omi::wizard::subtitle)" \

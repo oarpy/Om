@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/omi/main.sh — OmInstaller (OMI) entry point.
-# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.3.0),
+# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.4.0),
 #           openssl (password hashing).
 #
 # Runs launched by OM (which provides OM_LIB_DIR) or standalone:
@@ -8,9 +8,10 @@
 # Exit codes follow the OM module contract (core/lib/errors.sh).
 # OMI does not depend on any other module.
 #
-# Phase 2.3: the wizard builds and validates an installation plan, including
-# the target disk and storage layout, shows a summary and can save the plan.
-# The installation engine (2.4) is not implemented yet: nothing is installed.
+# Phase 2.4: the wizard builds a plan; Install runs the installation engine.
+# In simulation every step runs and prints its commands. Real installations
+# additionally require --experimental-install until the engine has been
+# validated on a real machine or VM.
 
 set -Euo pipefail
 
@@ -25,7 +26,7 @@ fi
 # shellcheck source=core/lib/shared.sh
 source "${OMI_LIB_DIR}/shared.sh" || exit 3
 if ! declare -F om::exec::run om::ui::select om::ui::input_closed >/dev/null; then
-    printf 'omi: error: the OM shared library is too old (OM 0.3.0 or newer is required)\n' >&2
+    printf 'omi: error: the OM shared library is too old (OM 0.4.0 or newer is required)\n' >&2
     exit 3
 fi
 
@@ -52,6 +53,17 @@ source "${OMI_DIR}/tui/wizard.sh"
 source "${OMI_DIR}/tui/summary.sh"
 # shellcheck source=modules/omi/tui/confirm-erase.sh
 source "${OMI_DIR}/tui/confirm-erase.sh"
+# shellcheck source=modules/omi/tui/install.sh
+source "${OMI_DIR}/tui/install.sh"
+for __omi_file in helpers engine preflight storage base system bootloader finish; do
+    # shellcheck source=/dev/null
+    source "${OMI_DIR}/installation/${__omi_file}.sh"
+done
+for __omi_file in "${OMI_DIR}"/distros/*/distro.sh; do
+    # shellcheck source=/dev/null
+    [[ -f "$__omi_file" ]] && source "$__omi_file"
+done
+unset __omi_file
 for __omi_step in "${OMI_WIZARD_STEPS[@]}"; do
     # shellcheck source=/dev/null
     source "${OMI_DIR}/tui/steps/${__omi_step}.sh"
@@ -71,6 +83,8 @@ Options:
   --dry-run            simulate: never change the system
   --plan FILE          start from a saved plan instead of the wizard
   --export-plan FILE   run the wizard, save the plan to FILE and exit
+  --experimental-install
+                       allow REAL installations (the engine is not validated yet)
   -h, --help           show this help
   -V, --version        show the version
 
@@ -181,6 +195,10 @@ omi::main() {
                 ;;
             --dry-run)
                 force_dry_run=1
+                shift
+                ;;
+            --experimental-install)
+                OMI_EXPERIMENTAL_INSTALL=1
                 shift
                 ;;
             --plan | --export-plan)

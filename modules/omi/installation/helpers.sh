@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# modules/omi/installation/helpers.sh — building blocks for installation steps.
+# Requires: Bash >= 4.4, OM shared layer, OMI config, plan and disks files.
+#
+# Every system change goes through om::exec::run, so in simulation the
+# commands are printed instead of executed. Read-only probes (blkid,
+# mountpoint) run directly; in simulation they return placeholders when the
+# devices they would inspect do not exist yet.
+#
+# Public API:
+#   omi::install::chroot <command> [args...]
+#   omi::install::write_file <path-in-target> <mode> <content>
+#   omi::install::esp_partition / root_partition / root_device
+#   omi::install::uuid <device>
+#   omi::install::wait_for <path>
+#   omi::distro::hook <hook> [args...]
+#   omi::packages::collect <array_var>
+
+[[ -n "${__OMI_INSTALL_HELPERS_LOADED:-}" ]] && return 0
+__OMI_INSTALL_HELPERS_LOADED=1
+
+omi::install::chroot() {
+    om::exec::run -- arch-chroot "$OMI_TARGET" "$@"
+}
+
+# Writes a file inside the target (parents created) without a shell.
+# Contents must never be secret: in simulation they are shown for review.
+omi::install::write_file() {
+    local __wf_path="$1" __wf_mode="$2" __wf_content="$3" __wf_line
+
+    om::exec::run --stdin-var __wf_content -- install -D -m "$__wf_mode" /dev/stdin "${OMI_TARGET}${__wf_path}" \
+        || return 1
+    if om::exec::is_dry_run; then
+        while IFS= read -r __wf_line; do
+            printf '    | %s\n' "$__wf_line"
+        done <<<"${__wf_content%$'\n'}"
+    fi
+}
+
+omi::install::esp_partition() {
+    omi::layout::partition "$(omi::plan::get disk)" 1
+}
+
+omi::install::root_partition() {
+    omi::layout::partition "$(omi::plan::get disk)" 2
+}
+
+# The block device holding the root file system.
+omi::install::root_device() {
+    if [[ "$(omi::plan::get encrypt)" == "true" ]]; then
+        printf '/dev/mapper/%s' "$OMI_LUKS_NAME"
+    else
+        omi::install::root_partition
+    fi
+}
+
+omi::install::uuid() {
+    local dev="$1" uuid=""
+    if om::exec::is_dry_run; then
+        printf 'SIMULATED-UUID-%s' "$(basename -- "$dev")"
+        return 0
+    fi
+    uuid="$(blkid -s UUID -o value -- "$dev" 2>/dev/null)" || true
+    if [[ -z "$uuid" ]]; then
+        om::log::error "install: no UUID found for ${dev}"
+        return 1
+    fi
+    printf '%s' "$uuid"
+}
+
+# Waits up to ~10 s for a device node or link to appear (udev).
+omi::install::wait_for() {
+    local path="$1"
+    local -i tries=0
+
+    om::exec::is_dry_run && return 0
+    while [[ ! -e "$path" ]]; do
+        if (( tries >= 20 )); then
+            om::log::error "install: ${path} did not appear"
+            return 1
+        fi
+        udevadm settle --timeout=2 >/dev/null 2>&1 || true
+        sleep 0.5
+        tries+=1
+    done
+}
+
+omi::distro::hook() {
+    local hook="$1"
+    shift
+    local fn
+    fn="omi::distro::$(omi::plan::get distro)::${hook}"
+    if declare -F -- "$fn" >/dev/null; then
+        "$fn" "$@"
+    else
+        printf 'No %s step for %s.\n' "$hook" "$(omi::plan::get distro)"
+    fi
+}
+
+# omi::packages::_read_list <file> <array_var> — appends package names.
+omi::packages::_read_list() {
+    local file="$1" line
+    local -n __rl_pkgs="$2"
+    [[ -r "$file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="$(om::kv::trim "$line")"
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        if [[ ! "$line" =~ ^[a-z0-9@._+-]+$ ]]; then
+            om::log::error "packages: invalid package name '${line}' in ${file}"
+            return 1
+        fi
+        __rl_pkgs+=("$line")
+    done <"$file"
+}
+
+# Everything pacstrap installs, derived from the plan.
+omi::packages::collect() {
+    local -n __pc_out="$1"
+    local distro_dir
+    distro_dir="${OMI_DIR}/distros/$(omi::plan::get distro)"
+    local -A extras=()
+    local -a items=()
+    local key item vendor bootloader error=""
+
+    __pc_out=()
+    omi::packages::_read_list "${distro_dir}/packages/base.list" __pc_out || return 1
+    om::kv::parse "${distro_dir}/packages/extras.conf" extras error || {
+        om::log::error "packages: ${error}"
+        return 1
+    }
+
+    vendor="$(om::sys::cpu_vendor)"
+    bootloader="$(omi::plan::get bootloader)"
+    for key in esp "fs_$(omi::plan::get filesystem)" "boot_${bootloader//-/_}" "ucode_${vendor}"; do
+        omi::catalog::split "${extras[$key]:-}" items
+        for item in "${items[@]}"; do
+            __pc_out+=("$item")
+        done
+    done
+    omi::packages::_read_list "${OMI_DIR}/environments/$(omi::plan::get environment)/packages.list" __pc_out
+}

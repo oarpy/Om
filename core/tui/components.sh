@@ -182,6 +182,7 @@ om::ui::box_row() {
 }
 
 # om::ui::wrap <width> <text> <array_var> — greedy word wrap into an array.
+# Words longer than the width (paths, IDs) are split across lines.
 om::ui::wrap() {
     local width="$1" text="$2"
     local -n __wr_out="$3"
@@ -189,8 +190,16 @@ om::ui::wrap() {
     local -a words=()
 
     __wr_out=()
+    (( width > 0 )) || width=1
     read -r -a words <<<"$text"
     for word in "${words[@]}"; do
+        while (( ${#word} > width )); do
+            [[ -n "$line" ]] && __wr_out+=("$line")
+            line=""
+            __wr_out+=("${word:0:width}")
+            word="${word:width}"
+        done
+        [[ -n "$word" ]] || continue
         if [[ -z "$line" ]]; then
             line="$word"
         elif (( ${#line} + 1 + ${#word} <= width )); then

@@ -65,6 +65,8 @@ setup() {
     om::exec::run --stdin-var payload -- dd of="$out" status=none
 
     [ "$(cat "$out")" = "$payload" ]
+    # Byte for byte: no trailing newline is added (LUKS key files rely on it).
+    [ "$(stat -c %s "$out")" -eq "${#payload}" ]
     grep -qF '[stdin redacted]' "$LOG"
     run grep -cF 'hash' "$LOG"
     [ "$output" = "0" ]

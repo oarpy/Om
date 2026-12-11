@@ -101,6 +101,8 @@ omi::plan::validate() {
                 || __pv_errors+=("environment: ${distro} defines its own environment; leave it empty")
         elif ! omi::catalog::distro_allows "$distro" environments "$environment"; then
             __pv_errors+=("environment: '${environment}' is not offered for ${distro}")
+        elif [[ "$(omi::catalog::env "$environment" available)" != "true" ]]; then
+            __pv_errors+=("environment: ${environment} is not available ($(omi::catalog::env "$environment" unavailable_reason))")
         fi
 
         bootloader="$(omi::plan::get bootloader)"

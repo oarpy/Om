@@ -26,6 +26,7 @@ om_test_env() {
     export OMI_ZONE_TAB="${OM_FIXTURES}/omi/zone1970.tab"
     # OMI disks: a fake lsblk and a fake /dev/disk tree (see fixtures/omi).
     export OMI_DEV_ROOT="${OM_FIXTURES}/omi/devroot"
+    export OM_SYS_CPUINFO="${OM_FIXTURES}/omi/cpuinfo"
     export PATH="${OM_FIXTURES}/omi/bin:${PATH}"
     unset OM_LOG_LEVEL OM_LOG_FILE OM_MODULE_PATHS NO_COLOR \
         OM_LIB_DIR OM_LAUNCHED_BY OM_MODULE_ID OM_LOG_CONSOLE
@@ -83,7 +84,10 @@ om_load_omi() {
     OMI_DIR="${OM_TEST_ROOT}/modules/omi"
     local file
     for file in config.sh catalog.sh plan/sources.sh plan/secrets.sh plan/model.sh plan/validate.sh \
-        disks/probe.sh disks/layout.sh; do
+        disks/probe.sh disks/layout.sh tui/wizard.sh tui/confirm-erase.sh tui/install.sh \
+        installation/helpers.sh installation/engine.sh installation/preflight.sh \
+        installation/storage.sh installation/base.sh installation/system.sh \
+        installation/bootloader.sh installation/finish.sh distros/archlinux/distro.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"
     done

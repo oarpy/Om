@@ -43,7 +43,11 @@ omi::confirm::erase() {
         "${layout[@]}"
     )
     om::log::info "erase confirmation requested for ${id} (${dev})"
-    if om::ui::confirm_typed "Erase disk" "ERASE $(omi::disks::get "$dev" name)" "${lines[@]}"; then
+    local title="Erase disk"
+    if om::exec::is_dry_run; then
+        title="Erase disk (simulation: nothing will be erased)"
+    fi
+    if om::ui::confirm_typed "$title" "ERASE $(omi::disks::get "$dev" name)" "${lines[@]}"; then
         om::log::info "erase confirmed for ${id}"
         return 0
     fi

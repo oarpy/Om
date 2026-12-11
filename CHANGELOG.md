@@ -5,6 +5,33 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.4.0] — OMI installation engine (phase 2.4)
+
+### Added
+
+- OMI 0.4.0 has an installation engine with 14 steps: preflight, partition,
+  encrypt, format, mount, repositories, packages, fstab, system, users,
+  boot loader, environment, distribution hook and finalize. Each step has
+  progress, stops on failure and cleans up (unmount, close LUKS).
+- **Install** in the summary asks for missing secrets, validates the plan
+  again, requires the typed erase confirmation, then runs the engine.
+- Simulation runs every step and writes a transcript with each command and
+  the content of every file the installation would write.
+- The Arch Linux adapter has hooks and package data (`base.list`,
+  `extras.conf`), with microcode chosen by CPU vendor.
+- Environment profiles have an availability flag; Desktop and Tiling are
+  announced for phase 2.5.
+- `--experimental-install` is required for real installations until the
+  engine is validated on a real machine or VM.
+
+### Changed
+
+- Core: `om::exec::run --stdin-var` delivers the value byte for byte (no
+  trailing newline), as LUKS key files require.
+- Core: `om::ui::wrap` splits words longer than the width (long paths in
+  dialogs).
+- OMI requires OM 0.4.0.
+
 ### Added — OMI 0.3.0, disks (phase 2.3)
 
 - Disk detection with `lsblk -P`, parsed without eval. Each disk is identified

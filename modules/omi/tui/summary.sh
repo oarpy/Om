@@ -8,7 +8,6 @@
 [[ -n "${__OMI_SUMMARY_LOADED:-}" ]] && return 0
 __OMI_SUMMARY_LOADED=1
 
-readonly OMI_SUMMARY_INSTALL_HINT="The installation engine arrives in phase 2.4"
 
 # Human-readable value of a plan field.
 omi::summary::value() {
@@ -98,10 +97,16 @@ omi::summary::run() {
             hints+=("Change the ${OMI_STEP_TITLES[$step],,}")
         done
         actions+=("save" "install" "exit")
-        labels+=("Save plan to a file" "Install" "$exit_label")
-        enabled+=(1 0 1)
-        hints+=("Write the plan (without passwords) to reuse it with --plan" \
-            "$OMI_SUMMARY_INSTALL_HINT" "Leave the installer")
+        enabled+=(1 1 1)
+        if om::exec::is_dry_run; then
+            labels+=("Save plan to a file" "Install (simulation)" "$exit_label")
+            hints+=("Write the plan (without passwords) to reuse it with --plan" \
+                "Rehearse every installation step; nothing is changed" "Leave the installer")
+        else
+            labels+=("Save plan to a file" "Install" "$exit_label")
+            hints+=("Write the plan (without passwords) to reuse it with --plan" \
+                "Erase the disk and install" "Leave the installer")
+        fi
 
         if ! om::nav::menu choice "Installation summary" "$(omi::wizard::subtitle)" labels enabled hints; then
             if omi::wizard::confirm_exit; then
@@ -114,6 +119,11 @@ omi::summary::run() {
         case "${actions[index]}" in
             edit:*) omi::wizard::edit "${actions[index]#edit:}" ;;
             save) omi::summary::save ;;
+            install)
+                if omi::install::start; then
+                    return 0
+                fi
+                ;;
             exit)
                 if omi::wizard::confirm_exit; then
                     return 0

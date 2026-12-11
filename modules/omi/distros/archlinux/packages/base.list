@@ -1,0 +1,9 @@
+# Packages installed with pacstrap on every Arch Linux system.
+# One package per line; lines starting with # are ignored.
+base
+linux
+linux-firmware
+sudo
+networkmanager
+nano
+man-db

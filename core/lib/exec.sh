@@ -15,7 +15,8 @@
 #   om::exec::is_dry_run
 #   om::exec::run [options] -- <command> [args...]
 #       --mask <text>       hide this text in logs/output (repeatable)
-#       --stdin-var <name>  feed the variable's value on stdin (never logged)
+#       --stdin-var <name>  feed the variable's value on stdin, byte for byte
+#                           (no newline is added; never logged)
 #       --passthrough       let the command use the terminal instead of the log
 #     Returns the command's exit code (0 in dry-run), or 2 on invalid usage.
 
@@ -109,9 +110,9 @@ om::exec::run() {
 
     if [[ -n "$__ex_stdin_var" ]]; then
         if (( __ex_passthrough )); then
-            "$@" <<<"${!__ex_stdin_var}"
+            "$@" < <(printf '%s' "${!__ex_stdin_var}")
         else
-            "$@" <<<"${!__ex_stdin_var}" >>"$__ex_log" 2>&1
+            "$@" < <(printf '%s' "${!__ex_stdin_var}") >>"$__ex_log" 2>&1
         fi
     elif (( __ex_passthrough )); then
         "$@"
