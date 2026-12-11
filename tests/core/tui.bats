@@ -11,10 +11,8 @@ setup() {
     om_test_env
 }
 
-# Runs a snippet with the shared layer loaded, in strict mode.
 render() {
-    local prelude='set -Euo pipefail; source "$OM_ROOT/core/lib/shared.sh"; om::ui::init never'
-    run env LANG=C.UTF-8 COLUMNS=80 OM_ROOT="$OM_TEST_ROOT" "$BASH" -c "${prelude}; $1"
+    run om_shared "$1"
 }
 
 @test "tui: menu frame draws a box with the selected item and its hint" {

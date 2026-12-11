@@ -51,3 +51,15 @@ om_system_config() {
     mkdir -p "$OM_SYSTEM_CONFIG_DIR"
     printf '%s\n' "$@" >"${OM_SYSTEM_CONFIG_DIR}/om.conf"
 }
+
+# om_shared <snippet> — runs a snippet in a child Bash with the shared layer
+# loaded in strict mode (as `om` and modules run). stdin is passed through.
+# OM_TEST_INTERACTIVE=1 forces the interactive TUI code paths (keys are read
+# from stdin; no terminal is needed).
+# The prelude is code for the child shell, so it is single-quoted on purpose.
+# shellcheck disable=SC2016
+om_shared() {
+    local prelude='set -Euo pipefail; source "$OM_ROOT/core/lib/shared.sh"; om::ui::init never'
+    prelude+='; if [[ "${OM_TEST_INTERACTIVE:-0}" == "1" ]]; then OM_UI_INTERACTIVE=1; fi'
+    env LANG=C.UTF-8 COLUMNS=80 LINES=24 OM_ROOT="$OM_TEST_ROOT" "$BASH" -c "${prelude}; $1"
+}

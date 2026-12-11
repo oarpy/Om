@@ -5,6 +5,24 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.2.0] — Shared layer for OMI (phase 2.1)
+
+### Added
+
+- `core/lib/system.sh`: read-only host detection (os-release, root, live
+  ISO, UEFI, CPU vendor, default route), shared with modules.
+- `core/lib/exec.sh`: the single gateway for system-changing commands, with
+  dry-run mode, secret masking and stdin delivery that is never logged.
+- TUI components: text input with validators, password entry (asked twice,
+  never echoed), yes/no confirmation (default no), typed confirmation for
+  destructive operations, filterable scrolling list, and progress bar.
+- Test helper `om_shared` that drives interactive TUI paths with piped keys.
+
+### Changed
+
+- `core/environment.sh` now delegates detection to `core/lib/system.sh` and
+  also records `is_uefi` and `cpu_vendor`.
+
 ## [0.1.0] — Phase 1: OM Core
 
 ### Added

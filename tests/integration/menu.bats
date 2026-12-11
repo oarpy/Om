@@ -60,7 +60,7 @@ count() {
     run "$OM" <<<$'3\n4'
     [ "$status" -eq 0 ]
     [[ "$output" == *"[Update OM]"* ]]
-    [[ "$output" == *"Installed version: 0.1.0"* ]]
+    [[ "$output" == *"Installed version: $(cat "${OM_TEST_ROOT}/VERSION")"* ]]
 }
 
 @test "menu: a failing module does not terminate OM" {

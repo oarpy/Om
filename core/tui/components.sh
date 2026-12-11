@@ -14,6 +14,8 @@
 #   om::ui::menu_frame ...           full-screen menu (see navigation.sh)
 #   om::ui::menu_plain ...           line-based menu
 #   om::ui::dialog_frame ...         full-screen dialog (see dialogs.sh)
+#   om::ui::select_frame ...         filterable list (see select.sh)
+#   om::ui::progress_frame ...       progress bar (see progress.sh)
 #   om::ui::wrap <width> <text> <array_var>
 
 [[ -n "${__OM_TUI_COMPONENTS_LOADED:-}" ]] && return 0
@@ -283,4 +285,93 @@ om::ui::dialog_frame() {
     om::ui::box_edge bottom "$margin" "$width"
     printf '\n'
     om::ui::centered "$cols" "$OM_C_MUTED" "$footer"
+}
+
+# om::ui::select_frame <title> <subtitle> <filter> <items> <matches> <cursor>
+#                      <offset> <visible> <footer>
+#   items: array of labels; matches: array of indexes into items.
+om::ui::select_frame() {
+    local title="$1" subtitle="$2" filter="$3"
+    local -n __sf_items="$4"
+    local -n __sf_matches="$5"
+    local -i cursor="$6" offset="$7" visible="$8"
+    local footer="$9"
+    local rows cols width margin label style
+    local -i k total=${#__sf_matches[@]}
+
+    om::ui::size rows cols
+    : "$rows" # the caller already sized the list window
+    width=$(( cols - 8 ))
+    (( width > 72 )) && width=72
+    (( width < 24 )) && width=24
+    margin=$(( (cols - width) / 2 ))
+    (( margin < 0 )) && margin=0
+
+    printf '\n'
+    om::ui::centered "$cols" "$OM_C_TITLE" "$title"
+    om::ui::centered "$cols" "$OM_C_MUTED" "$subtitle"
+    om::ui::box_edge top "$margin" "$width"
+    om::ui::box_row "$margin" "$width" "$OM_C_BOLD" "Filter: ${filter}_"
+    om::ui::box_row "$margin" "$width" "" ""
+    for (( k = offset; k < offset + visible; k++ )); do
+        if (( k >= total )); then
+            om::ui::box_row "$margin" "$width" "" ""
+            continue
+        fi
+        label="${__sf_items[__sf_matches[k]]}"
+        if (( k == cursor )); then
+            style="$OM_C_SELECTED"
+            label="${OM_G_POINTER} ${label}"
+        else
+            style=""
+            label="  ${label}"
+        fi
+        om::ui::box_row "$margin" "$width" "$style" "$label"
+    done
+    om::ui::box_row "$margin" "$width" "" ""
+    if (( total == 0 )); then
+        om::ui::box_row "$margin" "$width" "$OM_C_WARN" "No matches"
+    else
+        om::ui::box_row "$margin" "$width" "$OM_C_MUTED" "$(( cursor + 1 )) of ${total} (${#__sf_items[@]} total)"
+    fi
+    om::ui::box_edge bottom "$margin" "$width"
+    om::ui::centered "$cols" "$OM_C_MUTED" "$footer"
+}
+
+# om::ui::progress_frame <title> <current> <total> <label>
+om::ui::progress_frame() {
+    local title="$1" label="$4"
+    local -i current="$2" total="$3" bar_width filled
+    local rows cols width margin fill_char="#" empty_char="-" bar
+
+    om::ui::size rows cols
+    : "$rows"
+    (( total > 0 )) || total=1
+    (( current < 0 )) && current=0
+    (( current > total )) && current=$total
+
+    width=$(( cols - 8 ))
+    (( width > 64 )) && width=64
+    (( width < 24 )) && width=24
+    margin=$(( (cols - width) / 2 ))
+    (( margin < 0 )) && margin=0
+
+    bar_width=$(( width - 16 ))
+    filled=$(( current * bar_width / total ))
+    if [[ "$OM_G_H" == "─" ]]; then
+        fill_char="█"
+        empty_char="░"
+    fi
+    bar="$(om::ui::repeat "$fill_char" "$filled")$(om::ui::repeat "$empty_char" "$(( bar_width - filled ))")"
+
+    printf '\n\n'
+    om::ui::centered "$cols" "$OM_C_TITLE" "$title"
+    printf '\n'
+    om::ui::box_edge top "$margin" "$width"
+    om::ui::box_row "$margin" "$width" "" ""
+    om::ui::box_row "$margin" "$width" "$OM_C_ACCENT" "${bar} ${current}/${total}"
+    om::ui::box_row "$margin" "$width" "" ""
+    om::ui::box_row "$margin" "$width" "" "$label"
+    om::ui::box_row "$margin" "$width" "" ""
+    om::ui::box_edge bottom "$margin" "$width"
 }

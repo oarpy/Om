@@ -19,7 +19,9 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/errors.sh      exit-code contract, error reporting
  ├── core/lib/validation.sh  pure validation predicates
  ├── core/lib/kvfile.sh      safe key=value parser (never sources files)
- └── core/tui/{colors,components,navigation,dialogs}.sh
+ ├── core/lib/system.sh      read-only host detection (os-release, root, live ISO, UEFI, CPU, route)
+ ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
+ └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
 
 modules/omi  ──┐
 modules/oms  ──┴── depend only on the shared layer, never on each other
@@ -149,6 +151,44 @@ om run omi
 modules/omi/main.sh
 ```
 
+## Shared layer API
+
+Modules may rely on these functions; they are part of module API v1.
+
+| Area | Functions |
+|---|---|
+| Logging | `om::log::{init,set_level,set_tag,debug,info,warn,error}` |
+| Errors | `OM_EXIT_*`, `om::error::{print,die,describe}` |
+| Validation | `om::validate::{module_id,semver,bool,positive_int,relative_path,command_exists,version_ge,...}` |
+| Data files | `om::kv::parse`, `om::kv::trim` |
+| Host detection | `om::sys::{read_os_release,is_root,is_live_iso,is_uefi,cpu_vendor,has_default_route}` |
+| Commands | `om::exec::{run,set_dry_run,is_dry_run}` |
+| TUI | `om::ui::{init,message,error,confirm,confirm_typed,input,password,select,progress}`, `om::nav::menu` |
+
+### Running commands: `om::exec::run`
+
+Every command that **changes** the system goes through `om::exec::run`:
+
+```bash
+om::exec::run -- sgdisk --zap-all "$disk"
+om::exec::run --stdin-var hashes -- chpasswd -e      # stdin never logged
+om::exec::run --mask "$secret" -- some-tool "$secret" # shown as *** in logs
+om::exec::run --passthrough -- pacstrap -K /mnt base # output to the terminal
+```
+
+- The command runs directly, without a shell or `eval`, and its output goes
+  to the log.
+- With `om::exec::set_dry_run true` the command is only printed as
+  `[dry-run] <command>` and logged. Nothing is executed.
+- **Read-only probes** (`lsblk`, `findmnt`...) are called directly so that a
+  dry run still reflects the real system.
+
+### Destructive confirmations
+
+`om::ui::confirm` defaults to **no**. For destructive operations use
+`om::ui::confirm_typed <title> <expected> <lines...>`: the user must type the
+exact text, a single attempt is allowed, and empty input cancels.
+
 ## TUI
 
 The TUI is pure Bash (ANSI/`stty`) with no external dependencies, so it also
@@ -163,8 +203,18 @@ works on the Arch live ISO.
 - Box-drawing glyphs fall back to ASCII on non-UTF-8 locales, and colors follow
   `NO_COLOR`.
 
-Modules build their menus with the same `om::nav::menu` and
-`om::ui::message`/`om::ui::error` components. They never re-implement them.
+Components available to every module:
+
+- menus (`om::nav::menu`)
+- dialogs (`om::ui::message`, `om::ui::error`, `om::ui::confirm`, `om::ui::confirm_typed`)
+- text and password entry (`om::ui::input`, `om::ui::password`), which take an
+  optional validator function
+- filterable lists for long data sets (`om::ui::select`)
+- progress (`om::ui::progress`)
+
+Modules never re-implement them. In tests, the interactive code paths can be
+driven by piping keys while forcing `OM_UI_INTERACTIVE=1`; see
+`om_shared` in `tests/test_helper.bash`.
 
 ## Error handling
 

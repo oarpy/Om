@@ -4,6 +4,7 @@
 #
 # Public API:
 #   om::nav::read_key <var>   normalized key: up down enter back quit digit:N eof other
+#   om::nav::read_text_key <var>  keys for text entry (letters are characters)
 #   om::nav::menu <result_var> <title> <subtitle> <labels> <enabled> <hints>
 #       Shows a menu (interactive or plain). On selection stores the 0-based
 #       index in result_var and returns 0; returns 1 when the user quits/backs
@@ -40,6 +41,44 @@ om::nav::read_key() {
         q | Q) __rk_out="quit" ;;
         [1-9]) __rk_out="digit:${__rk_key}" ;;
         *) __rk_out="other" ;;
+    esac
+    return 0
+}
+
+# om::nav::read_text_key <var> — keys for text entry and filtering:
+#   up down pgup pgdown enter back backspace char:<c> other eof
+# Letters are returned as characters (no j/k/q shortcuts here).
+om::nav::read_text_key() {
+    local -n __rt_out="$1"
+    local __rt_key="" __rt_rest="" __rt_tail=""
+
+    if ! IFS= read -rsn1 __rt_key; then
+        __rt_out="eof"
+        return 1
+    fi
+
+    case "$__rt_key" in
+        $'\e')
+            IFS= read -rsn2 -t 0.05 __rt_rest || true
+            case "$__rt_rest" in
+                "[A" | "OA") __rt_out="up" ;;
+                "[B" | "OB") __rt_out="down" ;;
+                "[5" | "[6")
+                    IFS= read -rsn1 -t 0.05 __rt_tail || true # trailing '~'
+                    if [[ "$__rt_rest" == "[5" ]]; then
+                        __rt_out="pgup"
+                    else
+                        __rt_out="pgdown"
+                    fi
+                    ;;
+                "") __rt_out="back" ;;
+                *) __rt_out="other" ;;
+            esac
+            ;;
+        "" | $'\n' | $'\r') __rt_out="enter" ;;
+        $'\x7f' | $'\b') __rt_out="backspace" ;;
+        [[:print:]]) __rt_out="char:${__rt_key}" ;;
+        *) __rt_out="other" ;;
     esac
     return 0
 }
