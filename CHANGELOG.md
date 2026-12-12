@@ -41,6 +41,12 @@ All notable changes to OM are documented here. Versions follow
 
 ### Fixed
 
+- **The SDDM login screen stayed black.** The Oms theme declared its Qt version
+  as `QTVersion=6`; SDDM reads `QtVersion` (case-sensitive), so it used the
+  default, Qt 5, and started `sddm-greeter`, which does not run on Qt 6
+  (`sddm-helper exited with 127`). The theme now says `QtVersion=6` and a test
+  checks the exact spelling.
+
 - **OMS stayed invisible after OMI offered to set it up.** In the handoff, the
   command that runs OMS inside the new system went through `om::exec::run`
   without `--passthrough`, so everything the interactive OMS drew was written

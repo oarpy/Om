@@ -161,7 +161,12 @@ setup() {
     grep -qx 'MainScript=Main.qml' "${THEME}/metadata.desktop"
     grep -qx 'ConfigFile=theme.conf' "${THEME}/metadata.desktop"
     grep -qx 'Theme-Id=oms' "${THEME}/metadata.desktop"
-    grep -qx 'QTVersion=6' "${THEME}/metadata.desktop"
+    # SDDM 0.21 picks the Qt 6 greeter (sddm-greeter-qt6) from "QtVersion", read
+    # with that exact spelling; anything else falls back to 5, the Qt 5 greeter,
+    # which does not run on a Qt 6 system (the login screen stays black, exit 127).
+    grep -qx 'QtVersion=6' "${THEME}/metadata.desktop"
+    run ! grep -qi '^qtversion=[^6]' "${THEME}/metadata.desktop"
+    [ "$(grep -ci '^qtversion=' "${THEME}/metadata.desktop")" -eq 1 ]
     grep -qx 'Current=oms' "${BATS_TEST_DIRNAME}/../../modules/oms/apps/sddm/system/etc/sddm.conf.d/10-oms.conf"
 }
 
