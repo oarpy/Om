@@ -27,7 +27,7 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
  ├── core/lib/filesystem.sh  idempotent file deployment with backups
  ├── core/lib/fetch.sh       verified downloads (SHA-256, Ed25519 signatures) and pinned git checkouts
- └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
+ └── core/tui/{colors,components,navigation,forms,dialogs,select,choice,progress}.sh
 
 modules/omi  ──┐
 modules/oms  ──┴── depend only on the shared layer, never on each other

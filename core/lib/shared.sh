@@ -48,6 +48,8 @@ source "${__om_core_dir}/tui/forms.sh" || return 1
 source "${__om_core_dir}/tui/dialogs.sh" || return 1
 # shellcheck source=core/tui/select.sh
 source "${__om_core_dir}/tui/select.sh" || return 1
+# shellcheck source=core/tui/choice.sh
+source "${__om_core_dir}/tui/choice.sh" || return 1
 # shellcheck source=core/tui/progress.sh
 source "${__om_core_dir}/tui/progress.sh" || return 1
 
