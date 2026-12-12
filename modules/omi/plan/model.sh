@@ -18,8 +18,12 @@
 #   environment=minimal
 #   bootloader=systemd-boot
 #   disk=/dev/disk/by-id/ata-...    (stable link; the WHOLE disk is erased)
-#   filesystem=ext4                 (ext4 | btrfs)
-#   encrypt=false                   (true = LUKS2; passphrase never stored)
+#   home_disk=                      (empty = /home on the system disk; otherwise
+#                                    a second stable link, WHOLE disk erased,
+#                                    one partition mounted at /home)
+#   filesystem=ext4                 (ext4 | btrfs; also used for /home)
+#   encrypt=false                   (true = LUKS2 for both disks; the
+#                                    passphrase is never stored)
 #
 # Public API:
 #   omi::plan::reset                        defaults for the default distro
@@ -34,7 +38,7 @@ __OMI_PLAN_MODEL_LOADED=1
 
 declare -gA OMI_PLAN=()
 readonly -a OMI_PLAN_FIELDS=(distro keymap locale timezone hostname username environment bootloader
-    disk filesystem encrypt)
+    disk home_disk filesystem encrypt)
 
 omi::plan::get() {
     printf '%s' "${OMI_PLAN[${1:-}]:-}"

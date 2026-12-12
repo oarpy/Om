@@ -5,6 +5,16 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **OMI: `/home` on its own disk.** A new optional wizard step (*Home disk*,
+  plan field `home_disk`) puts `/home` on a second disk, for example the
+  system on an NVMe drive and `/home` on a hard disk. That disk is erased and
+  gets one partition with the plan's file system; with encryption it is a
+  second LUKS2 volume that unlocks at boot through a key file kept on the
+  encrypted root. Each erased disk needs its own typed confirmation. Plans
+  without `home_disk` behave as before.
+
 ## [0.7.1] — First real installations (OMI 0.7.2)
 
 OMI installed systems for real for the first time, in QEMU virtual machines

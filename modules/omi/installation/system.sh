@@ -31,7 +31,38 @@ omi::install::step::system() {
             "HOOKS=(${OMI_MKINITCPIO_LUKS_HOOKS})"$'\n' || return 1
     fi
     omi::install::chroot mkinitcpio -P || return 1
+    omi::install::home_unlock || return 1
     omi::install::chroot systemctl enable NetworkManager.service fstrim.timer
+}
+
+# Encrypted /home on its own disk: a random key file on the (encrypted) root
+# lets the system unlock it at boot without a second passphrase prompt. The
+# passphrase keeps working as a fallback. Does nothing for any other layout.
+omi::install::home_unlock() {
+    local keyfile passphrase uuid
+
+    omi::install::has_home_disk || return 0
+    [[ "$(omi::plan::get encrypt)" == "true" ]] || return 0
+
+    keyfile="${OMI_TARGET}${OMI_LUKS_HOME_KEYFILE}"
+    om::exec::run -- install -d -m 0700 "$(dirname -- "$keyfile")" || return 1
+    # Created empty with mode 0400 first, so the key is never world-readable.
+    om::exec::run -- install -m 0400 /dev/null "$keyfile" || return 1
+    om::exec::run -- dd if=/dev/urandom "of=${keyfile}" bs=64 count=1 iflag=fullblock conv=notrunc status=none \
+        || return 1
+
+    passphrase="$(omi::secrets::get luks_passphrase)"
+    if [[ -z "$passphrase" ]]; then
+        om::log::error "home: no passphrase available to add the key file"
+        return 1
+    fi
+    om::exec::run --stdin-var passphrase -- cryptsetup luksAddKey --key-file=- \
+        "$(omi::install::home_partition)" "$keyfile" || return 1
+    passphrase=""
+
+    uuid="$(omi::install::uuid "$(omi::install::home_partition)")" || return 1
+    omi::install::write_file /etc/crypttab 0600 \
+        "${OMI_LUKS_HOME_CRYPTTAB_NAME} UUID=${uuid} ${OMI_LUKS_HOME_KEYFILE} luks"$'\n'
 }
 
 omi::install::step::users() {

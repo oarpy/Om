@@ -24,6 +24,7 @@ declare -grA OMI_DEFAULTS=(
     [username]=""
     [environment]="minimal"
     [disk]=""
+    [home_disk]=""
     [encrypt]="false"
 )
 
@@ -40,6 +41,14 @@ OMI_TARGET="${OMI_TARGET:-/mnt}"
 
 # Device-mapper name of the encrypted root.
 readonly OMI_LUKS_NAME="omi-root"
+
+# Device-mapper name of the encrypted /home while installing, and the name the
+# installed system uses for it (/etc/crypttab).
+readonly OMI_LUKS_HOME_NAME="omi-home"
+readonly OMI_LUKS_HOME_CRYPTTAB_NAME="home"
+
+# Key file of the encrypted /home, on the (encrypted) root file system.
+readonly OMI_LUKS_HOME_KEYFILE="/etc/cryptsetup-keys.d/home.key"
 
 # Directory for installation transcripts (one file per run).
 omi::config::transcript_dir() {

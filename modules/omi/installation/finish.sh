@@ -44,6 +44,9 @@ omi::install::step::finalize() {
     fi
     om::exec::run -- umount -R "$OMI_TARGET" || return 1
     if [[ "$(omi::plan::get encrypt)" == "true" ]]; then
+        if omi::install::has_home_disk; then
+            om::exec::run -- cryptsetup close "$OMI_LUKS_HOME_NAME" || return 1
+        fi
         om::exec::run -- cryptsetup close "$OMI_LUKS_NAME" || return 1
     fi
 }

@@ -6,21 +6,31 @@
 # used are shown disabled with the reason. In simulation mode, disks that are
 # only "in use" can be chosen (marked), so the flow can be explored safely on
 # a running system; installation mode never offers them.
+#
+# omi::step::_disk_entries builds the menu entries and is shared with the
+# /home disk step (steps/home.sh), which lists the same disks.
 
-# labels/enabled/hints are passed by name to om::nav::menu (namerefs).
-# shellcheck disable=SC2034
-omi::step::disk() {
-    local dev reason choice mode label hint
-    local -a devs=() labels=() enabled=() hints=() problems=()
-    local -i usable=0
+declare -ga OMI_PICK_DEVS=() OMI_PICK_LABELS=() OMI_PICK_HINTS=() OMI_PICK_PROBLEMS=()
+declare -ga OMI_PICK_ENABLED=()
+declare -gi OMI_PICK_USABLE=0
 
-    if ! omi::disks::probe; then
-        om::ui::error "Disk" "The disks could not be listed (is lsblk available?)."
-        return 1
-    fi
+# omi::step::_disk_entries [excluded stable id]
+#   Fills OMI_PICK_DEVS / LABELS / ENABLED / HINTS (one entry per disk, the
+#   excluded one left out), OMI_PICK_PROBLEMS (why disks are disabled) and
+#   OMI_PICK_USABLE (how many can be chosen). Probe the disks first.
+omi::step::_disk_entries() {
+    local exclude="${1:-}" dev reason label hint mode
+
+    OMI_PICK_DEVS=()
+    OMI_PICK_LABELS=()
+    OMI_PICK_ENABLED=()
+    OMI_PICK_HINTS=()
+    OMI_PICK_PROBLEMS=()
+    OMI_PICK_USABLE=0
     mode="$(omi::validate::disk_mode)"
 
     for dev in "${OMI_DISK_PATHS[@]}"; do
+        [[ -n "$exclude" && "$(omi::disks::get "$dev" id)" == "$exclude" ]] && continue
         label="$(omi::disks::label "$dev")"
         hint="$(omi::disks::get "$dev" children)"
         hint="${hint:+Contains: ${hint}}"
@@ -30,24 +40,39 @@ omi::step::disk() {
                 label+="  [in use: simulation only]"
                 hint="Disk $(omi::disks::get "$dev" in_use). ${hint}"
             fi
-            enabled+=(1)
-            usable+=1
+            OMI_PICK_ENABLED+=(1)
+            OMI_PICK_USABLE+=1
         else
-            enabled+=(0)
+            OMI_PICK_ENABLED+=(0)
             hint="$reason"
-            problems+=("$(omi::disks::get "$dev" name): ${reason}")
+            OMI_PICK_PROBLEMS+=("$(omi::disks::get "$dev" name): ${reason}")
         fi
-        devs+=("$dev")
-        labels+=("$label")
-        hints+=("$hint")
+        OMI_PICK_DEVS+=("$dev")
+        OMI_PICK_LABELS+=("$label")
+        OMI_PICK_HINTS+=("$hint")
     done
+}
 
-    if (( usable == 0 )); then
-        om::ui::error "Disk" "No disk can be used for the installation." "" "${problems[@]}"
+omi::step::disk() {
+    local choice
+
+    if ! omi::disks::probe; then
+        om::ui::error "Disk" "The disks could not be listed (is lsblk available?)."
+        return 1
+    fi
+    omi::step::_disk_entries ""
+
+    if (( OMI_PICK_USABLE == 0 )); then
+        om::ui::error "Disk" "No disk can be used for the installation." "" "${OMI_PICK_PROBLEMS[@]}"
         return 1
     fi
 
     om::nav::menu choice "$(omi::wizard::heading "Disk (will be erased)")" "$(omi::wizard::subtitle)" \
-        labels enabled hints || return 1
-    omi::plan::set disk "$(omi::disks::get "${devs[choice]}" id)"
+        OMI_PICK_LABELS OMI_PICK_ENABLED OMI_PICK_HINTS || return 1
+    omi::plan::set disk "$(omi::disks::get "${OMI_PICK_DEVS[choice]}" id)"
+
+    # The same disk cannot hold the system and /home.
+    if [[ "$(omi::plan::get home_disk)" == "$(omi::plan::get disk)" ]]; then
+        omi::plan::set home_disk ""
+    fi
 }

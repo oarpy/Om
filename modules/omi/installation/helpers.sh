@@ -11,6 +11,7 @@
 #   omi::install::chroot <command> [args...]
 #   omi::install::write_file <path-in-target> <mode> <content>
 #   omi::install::esp_partition / root_partition / root_device
+#   omi::install::has_home_disk / home_partition / home_device
 #   omi::install::uuid <device>
 #   omi::install::wait_for <path>
 #   omi::distro::hook <hook> [args...]
@@ -142,6 +143,25 @@ omi::install::root_device() {
         printf '/dev/mapper/%s' "$OMI_LUKS_NAME"
     else
         omi::install::root_partition
+    fi
+}
+
+# True when /home goes to its own disk.
+omi::install::has_home_disk() {
+    [[ -n "$(omi::plan::get home_disk)" ]]
+}
+
+# The single partition of the /home disk.
+omi::install::home_partition() {
+    omi::layout::partition "$(omi::plan::get home_disk)" 1
+}
+
+# The block device holding the /home file system.
+omi::install::home_device() {
+    if [[ "$(omi::plan::get encrypt)" == "true" ]]; then
+        printf '/dev/mapper/%s' "$OMI_LUKS_HOME_NAME"
+    else
+        omi::install::home_partition
     fi
 }
 
