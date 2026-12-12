@@ -5,6 +5,14 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **OMS stayed invisible after OMI offered to set it up.** In the handoff, the
+  command that runs OMS inside the new system went through `om::exec::run`
+  without `--passthrough`, so everything the interactive OMS drew was written
+  to the log file and the user was left at an empty terminal. OMS and OM's own
+  installation in the new system now get the terminal.
+
 ### Added
 
 - **Releases can be published from GitHub.** Pushing a `v<version>` tag runs

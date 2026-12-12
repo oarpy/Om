@@ -209,6 +209,44 @@ in_order() {
     [[ "$(cat "${BATS_TEST_TMPDIR}/om.log")" == *"does not hold an installed system"* ]]
 }
 
+# A real (not dry-run) run with an arch-chroot that draws something, like the
+# module's screen would, and an `om` that reports its progress.
+fake_system() {
+    mkdir -p "${BATS_TEST_TMPDIR}/bin" "${FIXTURE_TARGET}/etc" "${BATS_TEST_TMPDIR}/om-root"
+    : >"${FIXTURE_TARGET}/etc/os-release"
+    printf '%s\n' '#!/usr/bin/env bash' 'printf "SCREEN-OF-THE-MODULE %s\n" "$*"' >"${BATS_TEST_TMPDIR}/bin/arch-chroot"
+    printf '%s\n' '#!/usr/bin/env bash' 'printf "INSTALL-PROGRESS %s\n" "$*"' >"${BATS_TEST_TMPDIR}/om-root/om"
+    chmod +x "${BATS_TEST_TMPDIR}/bin/arch-chroot" "${BATS_TEST_TMPDIR}/om-root/om"
+    export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+    OM_ROOT="${BATS_TEST_TMPDIR}/om-root"
+}
+
+@test "handoff: what runs in the new system is shown on the terminal, not sent to the log" {
+    use_modules installer target-setup
+    fake_system
+    om::handoff::_prepare() { return 0; }
+    om::handoff::_cleanup() { return 0; }
+
+    run om::handoff::_setup target-setup "$FIXTURE_TARGET" alice
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"SCREEN-OF-THE-MODULE ${FIXTURE_TARGET} runuser -l alice -c exec /usr/bin/om run target-setup"* ]]
+    run grep -c SCREEN-OF-THE-MODULE "${BATS_TEST_TMPDIR}/om.log"
+    [ "$output" = "0" ]
+}
+
+@test "handoff: OM's own installation in the new system shows its progress" {
+    use_modules installer target-setup
+    fake_system
+
+    run om::handoff::_prepare "$FIXTURE_TARGET" alice
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"INSTALL-PROGRESS install"* ]]
+    # The temporary sudo rule was written.
+    [ -f "${FIXTURE_TARGET}/etc/sudoers.d/99-om-setup" ]
+    run stat -c %a "${FIXTURE_TARGET}/etc/sudoers.d/99-om-setup"
+    [ "$output" = "440" ]
+}
+
 @test "handoff: a failed installation is only released, never set up" {
     use_modules installer target-setup
     om::exec::set_dry_run true
