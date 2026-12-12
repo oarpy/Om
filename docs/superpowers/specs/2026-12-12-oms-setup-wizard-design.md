@@ -1,6 +1,7 @@
 # OMS setup wizard — design
 
-Status: proposed, waiting for approval. Nothing here is built yet.
+Status: approved by the user, with two changes (SDDM is the default login
+manager and gets the Oms look; everything ships in one pull request).
 Reviewed once by an independent reader; the answers are in "Calls made
 while reviewing". Marked **(call)** wherever the builder, not the user,
 decided.
@@ -35,6 +36,8 @@ offer it at the end of the installation (it already can: see "Handoff").
 - **AUR packages are accepted.** This reverses the earlier rule "OMS does not
   build AUR packages" (see Risks).
 - The installation runs **`--noconfirm`**: no per-package questions.
+- **SDDM is the default login manager**, themed with the Oms look.
+- **Everything is built and delivered in one pull request**, not eight.
 - Keybindings: copy Dank Material Shell's. The user has no DMS installed, so
   the source is its public documentation (see "Keybindings").
 
@@ -167,7 +170,7 @@ it ships; those that do not exist are removed, not guessed):
 |---|---|---|
 | Desktop | single | Hyprland, Niri, Umbriel |
 | Shell | multi | Oms shell (default on for Hyprland and Niri) |
-| Login manager | single, default none | none, SDDM, greetd + tuigreet, ly |
+| Login manager | single, default **SDDM** | SDDM, greetd + tuigreet, ly, none |
 | Terminal | single, default Kitty | Kitty, Alacritty, Ghostty, Foot |
 | Browser | multi | Firefox, Chromium, plus AUR: Zen, Brave |
 | File manager | multi | Thunar, Nautilus, Dolphin, Yazi |
@@ -176,6 +179,38 @@ it ships; those that do not exist are removed, not guessed):
 | Tools | multi | git, neovim, btop, fastfetch, mpv |
 
 This is a proposal to be edited as data; it is not part of the contract.
+
+### 2b. The login manager: SDDM with the Oms look
+
+SDDM is the default of the *Login manager* page (preselected; the user can
+pick another or none). Choosing it installs `sddm` and a theme named `oms`,
+enables `sddm.service`, and writes `/etc/sddm.conf.d/10-oms.conf` with
+`[Theme] Current=oms`. `sddm` depends on `xorg-server`, so its default
+greeter needs nothing else on a Wayland-only system; Hyprland and Niri ship
+their own `wayland-sessions` entries, which SDDM lists.
+
+The theme is data in `modules/oms/apps/sddm/theme/` and is installed with
+`sudo install` (it lives under `/usr/share/sddm/themes/oms`):
+
+- **Look**, from the Oms shell and the brand kit (`shared/assets/brand`):
+  background is one of the shell's four wallpapers (`oms-mono` by default,
+  `oms-red`, `oms-retro-dark`, `oms-retro-light`; chosen in `theme.conf`);
+  palette from the guide: lima `#9BEB46`, ink `#141414`, bone `#F4F1E8`,
+  with the brand's green-to-light-lime gradient for the focus accent and no
+  other colors, shadows or gradients (guide, section 6); the Om symbol
+  (`om-symbol-white.svg`) above the form; fonts: Inter for text and Fredoka
+  for the clock, falling back to Roboto and Noto Sans, which the Oms shell
+  already installs.
+- **Behaviour**: clock and date, user list or name field, password field,
+  session selector (Hyprland, Niri, Umbriel...), power menu (suspend,
+  reboot, shut down), keyboard layout indicator, visible error on a wrong
+  password, and Enter to log in. QML for Qt 6, using only SDDM's own context
+  objects.
+- The theme is checked for syntax with `qmllint` when it exists and by tests
+  that its files, `metadata.desktop`, `theme.conf` and images are present and
+  consistent. **It has not been run in a real SDDM**; the pull request says so.
+- Changing the wallpaper later is editing one line in
+  `/etc/sddm.conf.d/10-oms.conf`'s theme section, documented in `docs/oms.md`.
 
 ### 3. The wizard
 
@@ -361,7 +396,8 @@ statement in `core/lib/packages.sh` that AUR helpers are only detected.
 
 ## Order of work
 
-One design, several pull requests, each usable on its own:
+One design and **one pull request**, built in these steps (each with its own
+tests and commit, so the history reads in order):
 
 1. `core/tui/choice.sh` and its tests.
 2. Catalog schema (`categories.conf`, `category`, `aur.list`, `services.list`,
@@ -372,7 +408,8 @@ One design, several pull requests, each usable on its own:
 5. Services and the login manager, and the `tty1` rule.
 6. `om run oms setup` flags, `--list`, selection files, and the handoff change.
 7. `oms-terminal`, the keybinding defaults and the starter files.
-8. The first catalog, the extended `check-packages.sh`, documentation.
+8. The first catalog (with the SDDM theme), the extended
+   `check-packages.sh`, documentation.
 
 ## Left to the builder
 
