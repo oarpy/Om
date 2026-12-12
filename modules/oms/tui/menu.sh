@@ -20,10 +20,11 @@ oms::menu::run() {
     fi
 
     while true; do
-        actions=(status environments)
-        labels=("System status" "Environments")
-        enabled=(1 1)
-        hints=("What is running and installed on this system" "Desktop environments OMS can manage")
+        actions=(setup status environments)
+        labels=("Install" "System status" "Environments")
+        enabled=(1 1 1)
+        hints=("Choose programs by category and install them all at once"
+            "What is running and installed on this system" "Desktop environments OMS can manage")
 
         oms::registry::ids component components
         if (( ${#components[@]} > 0 )); then
@@ -45,6 +46,7 @@ oms::menu::run() {
         om::ui::screen_enter
         om::nav::menu choice "OMSHELL" "$(oms::status::subtitle)" labels enabled hints || break
         case "${actions[choice]}" in
+            setup) oms::tui::setup ;;
             status) oms::status::show ;;
             environments) oms::tui::browse environment "ENVIRONMENTS" ;;
             components) oms::tui::browse component "COMPONENTS" ;;

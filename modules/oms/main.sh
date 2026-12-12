@@ -52,6 +52,8 @@ source "${OMS_DIR}/setup/categories.sh"
 source "${OMS_DIR}/setup/selection.sh"
 # shellcheck source=modules/oms/setup/engine.sh
 source "${OMS_DIR}/setup/engine.sh"
+# shellcheck source=modules/oms/setup/cli.sh
+source "${OMS_DIR}/setup/cli.sh"
 # shellcheck source=modules/oms/components/session.sh
 source "${OMS_DIR}/components/session.sh"
 # shellcheck source=modules/oms/components/manager.sh
@@ -70,6 +72,8 @@ source "${OMS_DIR}/tui/status.sh"
 source "${OMS_DIR}/tui/components.sh"
 # shellcheck source=modules/oms/tui/ai.sh
 source "${OMS_DIR}/tui/ai.sh"
+# shellcheck source=modules/oms/tui/setup.sh
+source "${OMS_DIR}/tui/setup.sh"
 # shellcheck source=modules/oms/tui/menu.sh
 source "${OMS_DIR}/tui/menu.sh"
 
@@ -85,6 +89,8 @@ ${OMS_NAME} ${OMS_VERSION} — desktop environment and system customization.
 Commands:
   (none)       open the interactive menu
   status       print the system overview and the state of every component
+  setup        choose programs by category and install them all at once
+               (a wizard; 'setup --help' lists the options for scripts)
 
 Options:
   --dry-run    simulate: show what would be done without changing anything
@@ -126,6 +132,7 @@ oms::init() {
         om::log::warn "settings: ${warning}"
     done
     oms::registry::load
+    oms::setup::load_categories
     oms::ai::targets::load
     return 0
 }
@@ -179,6 +186,11 @@ oms::main() {
                 command="status"
                 shift
                 ;;
+            setup)
+                command="setup"
+                shift
+                break
+                ;;
             *)
                 om::error::print "unknown argument: '$1'"
                 oms::usage >&2
@@ -192,6 +204,10 @@ oms::main() {
 
     if [[ "$command" == "status" ]]; then
         oms::cmd_status
+        return $?
+    fi
+    if [[ "$command" == "setup" ]]; then
+        oms::cli::setup "$@"
         return $?
     fi
 

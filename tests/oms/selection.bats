@@ -37,7 +37,7 @@ chosen() {
 }
 
 @test "categories: loaded in order, items ordered, bad files reported" {
-    [ "${OMS_CATEGORY_IDS[*]}" = "desktop shell login browser" ]
+    [ "${OMS_CATEGORY_IDS[*]}" = "desktop shell login terminal browser" ]
     [ "$(oms::setup::category_get shell mode)" = "multi" ]
     local -a items=()
     oms::setup::items desktop items

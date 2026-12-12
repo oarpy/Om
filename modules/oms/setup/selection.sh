@@ -12,7 +12,7 @@
 # Public API:
 #   oms::selection::detect                   which items are installed (cache)
 #   oms::selection::installed <id>           0 when installed
-#   oms::selection::reset                    installed items + the defaults
+#   oms::selection::reset [--no-defaults]    installed items + the defaults
 #   oms::selection::get <category> <array>   / set <category> <ids...>
 #   oms::selection::locked <category> <array>
 #   oms::selection::apply_page <category> <messages_array> <ids...>
@@ -104,7 +104,7 @@ oms::selection::_needs_met() {
 }
 
 oms::selection::reset() {
-    local category id
+    local category id no_defaults="${1:-}"
     local -a defaults=() items=() kept=() locked=()
 
     OMS_SELECTION=()
@@ -112,6 +112,8 @@ oms::selection::reset() {
         oms::selection::locked "$category" locked
         oms::selection::set "$category" "${locked[@]}"
     done
+    # Without defaults (the command line) only what is installed is chosen.
+    [[ "$no_defaults" == "--no-defaults" ]] && return 0
     # Defaults only where the category has nothing yet, and only for items that
     # exist, are available and do not conflict with what is chosen.
     for category in "${OMS_CATEGORY_IDS[@]}"; do

@@ -176,8 +176,8 @@ setup() {
 }
 
 @test "sources: the entry point shows pinned downloads and applies them" {
-    # 2 Components -> 1 Pinned -> 2 Details -> 1 Apply -> y -> 3 Back -> 2 Back -> 3 Exit
-    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'3\n1\n2\n1\ny\n3\n2\n5\n'
+    # 4 Components -> 1 Pinned -> 2 Details -> 1 Apply -> y -> 3 Back -> 2 Back -> 6 Exit
+    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'4\n1\n2\n1\ny\n3\n2\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Pinned downloads (verified by checksum or commit): Demo shell (git), Demo fonts, demo-tool 1.0"* ]]
     [[ "$output" == *"[Pinned applied]"* ]]

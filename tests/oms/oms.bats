@@ -45,25 +45,26 @@ setup() {
 }
 
 @test "oms: main menu lists status, environments, components, AI and exit" {
-    run "$OMS" <<<'5'
+    run "$OMS" <<<'6'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== OMSHELL =="* ]]
-    [[ "$output" == *"1) System status"* ]]
-    [[ "$output" == *"2) Environments"* ]]
-    [[ "$output" == *"3) Components"* ]]
-    [[ "$output" == *"4) AI"* ]]
-    [[ "$output" == *"5) Exit"* ]]
+    [[ "$output" == *"1) Install"* ]]
+    [[ "$output" == *"2) System status"* ]]
+    [[ "$output" == *"3) Environments"* ]]
+    [[ "$output" == *"4) Components"* ]]
+    [[ "$output" == *"5) AI"* ]]
+    [[ "$output" == *"6) Exit"* ]]
 }
 
 @test "oms: offers 'Back to OM' when launched by OM; end of input exits cleanly" {
-    OM_LAUNCHED_BY=om run "$OMS" <<<'5'
-    [[ "$output" == *"5) Back to OM"* ]]
+    OM_LAUNCHED_BY=om run "$OMS" <<<'6'
+    [[ "$output" == *"6) Back to OM"* ]]
     run "$OMS" </dev/null
     [ "$status" -eq 0 ]
 }
 
 @test "oms: environments are tagged and unavailable ones are disabled" {
-    OM_TEST_INSTALLED="demo-wm" run "$OMS" <<<$'2\n2\n3\n5\n'
+    OM_TEST_INSTALLED="demo-wm" run "$OMS" <<<$'3\n2\n3\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) Demo Environment  [running,installed]"* ]]
     [[ "$output" == *"2) Announced [unavailable: later]"* ]]
@@ -71,9 +72,9 @@ setup() {
 }
 
 @test "oms: applying an environment installs packages and configuration" {
-    # 2 Environments -> 1 Demo -> 1 Apply -> optional? n -> apply? y
-    # -> 4 Back (component) -> 3 Back (list) -> 5 Exit
-    run "$OMS" <<<$'2\n1\n1\nn\ny\n4\n3\n5\n'
+    # 3 Environments -> 1 Demo -> 1 Apply -> optional? n -> apply? y
+    # -> 4 Back (component) -> 3 Back (list) -> 6 Exit
+    run "$OMS" <<<$'3\n1\n1\nn\ny\n4\n3\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Also install the optional packages?"* ]]
     [[ "$output" == *"Required packages: missing demo-wm demo-portal"* ]]
@@ -84,7 +85,7 @@ setup() {
 }
 
 @test "oms: declining the confirmation applies nothing" {
-    run "$OMS" <<<$'2\n1\n1\nn\nn\n4\n3\n5\n'
+    run "$OMS" <<<$'3\n1\n1\nn\nn\n4\n3\n6\n'
     [ "$status" -eq 0 ]
     [ ! -e "${XDG_CONFIG_HOME}/demo" ]
     # Only read-only queries (pacman -T) may have run.
@@ -93,7 +94,7 @@ setup() {
 }
 
 @test "oms: --dry-run walks the flow without changing anything" {
-    run "$OMS" --dry-run <<<$'2\n1\n1\ny\ny\n4\n3\n5\n'
+    run "$OMS" --dry-run <<<$'3\n1\n1\ny\ny\n4\n3\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"SIMULATION - nothing will be changed"* ]]
     [[ "$output" == *"[dry-run] sudo pacman -S --needed -- demo-wm demo-portal demo-extra"* ]]
@@ -104,29 +105,29 @@ setup() {
 }
 
 @test "oms: an environment can be selected and the choice persists" {
-    # 2 Environments -> 1 Demo -> 2 Manage with OMS -> 4 Back -> 3 Back -> 5 Exit
-    run "$OMS" <<<$'2\n1\n2\n4\n3\n5\n'
+    # 3 Environments -> 1 Demo -> 2 Manage with OMS -> 4 Back -> 3 Back -> 6 Exit
+    run "$OMS" <<<$'3\n1\n2\n4\n3\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"OMS now manages Demo Environment."* ]]
     grep -qx 'environment=demo-env' "${XDG_CONFIG_HOME}/om/oms.conf"
 
     run "$OMS" status
     [[ "$output" == *"Managed by OMS:      Demo Environment"* ]]
-    run "$OMS" <<<$'2\n3\n5\n'
+    run "$OMS" <<<$'3\n3\n6\n'
     [[ "$output" == *"Demo Environment  [running,managed]"* ]]
 }
 
 @test "oms: an applied component offers nothing to apply" {
     export OM_TEST_INSTALLED="demo-tool-pkg"
-    # 3 Components -> 1 Demo Tool -> 1 Apply (disabled) -> 3 Back -> 5 Back -> 5 Exit
-    run "$OMS" <<<$'3\n1\n1\n3\n5\n5\n'
+    # 4 Components -> 1 Demo Tool -> 1 Apply (disabled) -> 3 Back -> 5 Back -> 6 Exit
+    run "$OMS" <<<$'4\n1\n1\n3\n5\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) Apply [unavailable: already up to date]"* ]]
     [[ "$output" == *"Up to date"* ]]
 }
 
 @test "oms: details show packages and files" {
-    run "$OMS" <<<$'2\n1\n3\n4\n3\n5\n'
+    run "$OMS" <<<$'3\n1\n3\n4\n3\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Fixture environment with packages and configuration"* ]]
     [[ "$output" == *"Optional packages: not installed demo-extra"* ]]
@@ -135,7 +136,7 @@ setup() {
 
 @test "oms: logs with its own tag" {
     local log="${BATS_TEST_TMPDIR}/oms.log"
-    OM_LOG_FILE="$log" run "$OMS" <<<'5'
+    OM_LOG_FILE="$log" run "$OMS" <<<'6'
     grep -q "\[INFO\] \[oms\] OmShell $(om_module_version oms) started (launched by: standalone)" "$log"
 }
 
@@ -155,9 +156,9 @@ setup() {
 }
 
 @test "oms: details list included components and notes; applying shows the next steps" {
-    # 3 Components -> 2 Demo Suite -> 2 Details -> 1 Apply -> optional? n -> apply? y
-    # -> 3 Back -> 5 Back -> 5 Exit
-    run "$OMS" <<<$'3\n2\n2\n1\nn\ny\n3\n5\n5\n'
+    # 4 Components -> 2 Demo Suite -> 2 Details -> 1 Apply -> optional? n -> apply? y
+    # -> 3 Back -> 5 Back -> 6 Exit
+    run "$OMS" <<<$'4\n2\n2\n1\nn\ny\n3\n5\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Includes: Demo Tool"* ]]
     [[ "$output" == *"Notes:"* ]]
@@ -168,7 +169,7 @@ setup() {
 }
 
 @test "oms: components with unmet requirements are disabled with the reason" {
-    run "$OMS" <<<$'3\n3\n5\n5\n'
+    run "$OMS" <<<$'4\n3\n5\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"3) Needs Missing [unavailable: requires unknown component 'ghost']"* ]]
     [[ "$output" == *"4) Needs Announced [unavailable: requires announced, which is not available]"* ]]
@@ -177,7 +178,7 @@ setup() {
 @test "oms: packages your repositories do not offer are reported, not installed" {
     export OM_TEST_REPO="demo-tool-pkg"
     # 3 Components -> 2 Demo Suite -> 1 Apply -> (error) -> 3 Back -> 5 Back -> 5 Exit
-    run "$OMS" <<<$'3\n2\n1\n3\n5\n5\n'
+    run "$OMS" <<<$'4\n2\n1\n3\n5\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Your repositories do not offer: demo-suite-pkg"* ]]
     [[ "$output" == *"sudo pacman -Syu"* ]]
