@@ -16,7 +16,8 @@ omi::install::step::partition() {
     om::exec::run -- sgdisk --zap-all "$disk" || return 1
     om::exec::run -- sgdisk \
         "--new=1:0:+${OMI_ESP_SIZE_MIB}M" --typecode=1:ef00 --change-name=1:EFI \
-        --new=2:0:0 "--typecode=2:${root_type}" --change-name=2:root \
+        "--new=2:0:$(omi::layout::end_spec "$(omi::plan::get root_size)")" \
+        "--typecode=2:${root_type}" --change-name=2:root \
         "$disk" || return 1
     om::exec::run -- partprobe "$disk" || om::log::warn "partprobe reported an error; waiting for udev"
     om::exec::run -- udevadm settle || true
@@ -35,7 +36,8 @@ omi::install::partition_home() {
     disk="$(omi::plan::get home_disk)"
     om::exec::run -- wipefs --all --force "$disk" || return 1
     om::exec::run -- sgdisk --zap-all "$disk" || return 1
-    om::exec::run -- sgdisk --new=1:0:0 "--typecode=1:${type}" --change-name=1:home "$disk" || return 1
+    om::exec::run -- sgdisk "--new=1:0:$(omi::layout::end_spec "$(omi::plan::get home_size)")" \
+        "--typecode=1:${type}" --change-name=1:home "$disk" || return 1
     om::exec::run -- partprobe "$disk" || om::log::warn "partprobe reported an error; waiting for udev"
     om::exec::run -- udevadm settle || true
     omi::install::wait_for "$(omi::install::home_partition)"

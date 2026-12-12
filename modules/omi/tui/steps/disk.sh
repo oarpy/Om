@@ -69,6 +69,10 @@ omi::step::disk() {
 
     om::nav::menu choice "$(omi::wizard::heading "Disk (will be erased)")" "$(omi::wizard::subtitle)" \
         OMI_PICK_LABELS OMI_PICK_ENABLED OMI_PICK_HINTS || return 1
+    # Sizes were chosen for another disk.
+    if [[ "$(omi::plan::get disk)" != "$(omi::disks::get "${OMI_PICK_DEVS[choice]}" id)" ]]; then
+        omi::plan::set root_size ""
+    fi
     omi::plan::set disk "$(omi::disks::get "${OMI_PICK_DEVS[choice]}" id)"
 
     # The same disk cannot hold the system and /home.

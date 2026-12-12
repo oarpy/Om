@@ -17,7 +17,7 @@
 [[ -n "${__OMI_WIZARD_LOADED:-}" ]] && return 0
 __OMI_WIZARD_LOADED=1
 
-readonly -a OMI_WIZARD_STEPS=(distro keyboard locale timezone hostname user environment bootloader disk home storage)
+readonly -a OMI_WIZARD_STEPS=(distro keyboard locale timezone hostname user environment bootloader disk home sizes storage)
 declare -grA OMI_STEP_TITLES=(
     [distro]="Distribution"
     [keyboard]="Keyboard layout"
@@ -29,6 +29,7 @@ declare -grA OMI_STEP_TITLES=(
     [bootloader]="Boot loader"
     [disk]="Disk"
     [home]="Home disk"
+    [sizes]="Partition sizes"
     [storage]="Storage"
 )
 
@@ -112,6 +113,8 @@ omi::wizard::edit() {
     if (( rc == 3 )); then
         if [[ "$step" == "home" ]]; then
             om::ui::message "${OMI_STEP_TITLES[$step]}" "There is no other disk to keep /home on."
+        elif [[ "$step" == "sizes" ]]; then
+            om::ui::message "${OMI_STEP_TITLES[$step]}" "Choose a disk first."
         else
             om::ui::message "${OMI_STEP_TITLES[$step]}" \
                 "There is nothing to choose here for $(omi::catalog::distro "$(omi::plan::get distro)" name)."

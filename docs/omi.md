@@ -53,7 +53,8 @@ system-changing command goes through `om::exec::run` in dry-run mode.
 | 8 | Boot loader | the distro's `bootloaders` | UEFI only; skipped when there is only one |
 | 9 | Disk | `lsblk` + `/dev/disk/by-id` | the whole disk will be erased; see [Disks](#disks) |
 | 10 | Home disk | the same disk list, without the system disk | optional: `/home` on a second disk, which is also erased; skipped when the computer has only one disk; see [Disks](#disks) |
-| 11 | Storage | the distro's `filesystems` | ext4 or btrfs; optional LUKS2 encryption with a passphrase of 8+ characters |
+| 11 | Partition sizes | `disks/layout.sh` | "Use all the space" (default) or choose the size of the root partition and, with a home disk, of `/home`; see [Partition sizes](#partition-sizes) |
+| 12 | Storage | the distro's `filesystems` | ext4 or btrfs; optional LUKS2 encryption with a passphrase of 8+ characters |
 
 Navigation:
 
@@ -133,6 +134,27 @@ gets one partition:
   the data of a previous `/home`, is not supported: the disk is always
   erased.
 
+### Partition sizes
+
+By default the root partition takes everything the system disk has left after
+the 1 GiB ESP, and `/home` (when it has a disk) takes the whole disk. The
+*Partition sizes* step makes them smaller; the plan fields are `root_size`
+and `home_size`, **whole GiB**, empty meaning "all the space".
+
+- Limits: root from 10 GiB (`OMI_MIN_ROOT_GIB`) up to what the disk holds
+  next to the ESP; `/home` from 1 GiB (`OMI_MIN_HOME_GIB`) up to the disk
+  minus the partition table overhead. The step shows both limits and Enter
+  takes the largest.
+- The space that is not used stays **unallocated**. OMI does not create
+  other partitions in it, and the confirmation says how much is left.
+- The size applies to the partition itself; a LUKS2 container, or btrfs
+  subvolumes, live inside it.
+- Choosing another disk drops the size chosen for the previous one.
+- The plan validation checks the sizes against the disks again when
+  installing, so a plan made for a bigger disk is refused with the limit.
+- Sizes are the only layout option: there is no partition editor, no swap
+  partition and no way to create partitions beyond these.
+
 **Confirmation.** Before erasing, `omi::confirm::erase` shows the model,
 device, stable ID, serial, current contents and the layout. The user must
 type `ERASE <kernel name>` (for example `ERASE nvme0n1`); anything else,
@@ -156,7 +178,7 @@ through `om::exec::run`.
 | # | Step | What it does |
 |---|---|---|
 | 1 | preflight | checks root, live ISO, UEFI, network and required commands; enables NTP |
-| 2 | partition | `wipefs`, `sgdisk --zap-all`, GPT with ESP (`ef00`) and root (`8300`, or `8309` when encrypted); the same for the home disk when there is one (a single partition) |
+| 2 | partition | `wipefs`, `sgdisk --zap-all`, GPT with ESP (`ef00`) and root (`8300`, or `8309` when encrypted), of the chosen size or the rest of the disk; the same for the home disk when there is one (a single partition) |
 | 3 | encrypt | `cryptsetup luksFormat` (LUKS2) and `open` as `omi-root` (and `omi-home`); the passphrase is passed through stdin, byte for byte |
 | 4 | format | FAT32 for the ESP, ext4 or btrfs for root (and for `/home`) |
 | 5 | mount | btrfs subvolumes with `noatime,compress=zstd`; ESP at `/boot`; the home disk at `/home` |

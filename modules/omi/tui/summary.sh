@@ -41,6 +41,18 @@ omi::summary::value() {
                 printf '%s' "${value:-not selected}"
             fi
             ;;
+        sizes)
+            local root_text="the rest of the disk" home_text="the whole disk"
+            [[ -n "$(omi::plan::get root_size)" ]] && root_text="$(omi::plan::get root_size) GiB"
+            [[ -n "$(omi::plan::get home_size)" ]] && home_text="$(omi::plan::get home_size) GiB"
+            if [[ -z "$(omi::plan::get root_size)" && -z "$(omi::plan::get home_size)" ]]; then
+                printf 'All the space'
+            elif [[ -n "$(omi::plan::get home_disk)" ]]; then
+                printf 'Root %s, /home %s' "$root_text" "$home_text"
+            else
+                printf 'Root %s' "$root_text"
+            fi
+            ;;
         home_disk)
             local home_dev
             if [[ -z "$value" ]]; then

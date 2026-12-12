@@ -13,10 +13,11 @@ setup() {
 # Answers for a complete wizard run in plain mode:
 # distro 1, keep keymap/locale/time zone/host name, user alice + password,
 # environment 1 (minimal), boot loader 2 (grub), disk 1 (sda), /home on the
-# system disk (1), file system 2 (btrfs), encryption 2 (LUKS) + passphrase.
-WIZARD_INPUT=$'1\n\n\n\n\nalice\nhunter22\nhunter22\n1\n2\n1\n1\n2\n2\nluks-pass-99\nluks-pass-99\n'
+# system disk (1), all the space (1), file system 2 (btrfs), encryption 2
+# (LUKS) + passphrase.
+WIZARD_INPUT=$'1\n\n\n\n\nalice\nhunter22\nhunter22\n1\n2\n1\n1\n1\n2\n2\nluks-pass-99\nluks-pass-99\n'
 # Shortest complete run: no encryption.
-QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
+QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n1\n'
 
 @test "omi: --version and --help" {
     run "$OMI" --version
@@ -57,11 +58,12 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 @test "omi: the wizard walks every step and exports the plan" {
     run "$OMI" --export-plan "$PLAN" <<<"$WIZARD_INPUT"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Distribution - step 1 of 11"* ]]
-    [[ "$output" == *"File system - step 11 of 11"* ]]
-    [[ "$output" == *"Encryption - step 11 of 11"* ]]
-    [[ "$output" == *"Disk (will be erased) - step 9 of 11"* ]]
-    [[ "$output" == *"Home disk (will be erased) - step 10 of 11"* ]]
+    [[ "$output" == *"Distribution - step 1 of 12"* ]]
+    [[ "$output" == *"File system - step 12 of 12"* ]]
+    [[ "$output" == *"Encryption - step 12 of 12"* ]]
+    [[ "$output" == *"Disk (will be erased) - step 9 of 12"* ]]
+    [[ "$output" == *"Home disk (will be erased) - step 10 of 12"* ]]
+    [[ "$output" == *"Partition sizes - step 11 of 12"* ]]
     [[ "$output" == *"Plan saved to ${PLAN}"* ]]
 
     grep -qx 'distro=archlinux' "$PLAN"
@@ -73,6 +75,8 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
     grep -qx 'bootloader=grub' "$PLAN"
     grep -qx 'disk=/dev/disk/by-id/ata-TEST_SSD_500_S1' "$PLAN"
     grep -qx 'home_disk=' "$PLAN"
+    grep -qx 'root_size=' "$PLAN"
+    grep -qx 'home_size=' "$PLAN"
     grep -qx 'filesystem=btrfs' "$PLAN"
     grep -qx 'encrypt=true' "$PLAN"
 }
@@ -101,7 +105,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
     # keyboard step: q goes back to the distribution step.
     run "$OMI" --export-plan "$PLAN" <<<$'1\nq\n1\n\n\n\n\n'"$QUICK_TAIL"
     [ "$status" -eq 0 ]
-    [ "$(grep -c 'Distribution - step 1 of 11' <<<"$output")" -eq 2 ]
+    [ "$(grep -c 'Distribution - step 1 of 12' <<<"$output")" -eq 2 ]
 }
 
 @test "omi: backing out of the first step asks before leaving" {
@@ -111,7 +115,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: --plan starts at the summary with the plan's values" {
-    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'14\ny\n'
+    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'15\ny\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== Installation summary =="* ]]
     [[ "$output" == *"Host name        testbox"* ]]
@@ -119,7 +123,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
     [[ "$output" == *"Environment      Minimal"* ]]
     [[ "$output" == *"Disk             TEST SSD 500  465.7 GiB  sata (erased)"* ]]
     [[ "$output" == *"Storage          btrfs, encrypted (passphrase not set)"* ]]
-    [[ "$output" == *"13) Install (simulation) - Rehearse every installation step; nothing is changed"* ]]
+    [[ "$output" == *"14) Install (simulation) - Rehearse every installation step; nothing is changed"* ]]
     [[ "$output" != *"Distribution - step"* ]]
 }
 
@@ -133,8 +137,8 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 
 @test "omi: the summary edits a step and saves the plan" {
     local saved="${BATS_TEST_TMPDIR}/saved/plan.conf"
-    # 5 = host name -> newbox; 12 = save -> path; 14 = exit -> y
-    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<"5"$'\n'"newbox"$'\n'"12"$'\n'"${saved}"$'\n'"14"$'\n'"y"$'\n'
+    # 5 = host name -> newbox; 13 = save -> path; 15 = exit -> y
+    run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<"5"$'\n'"newbox"$'\n'"13"$'\n'"${saved}"$'\n'"15"$'\n'"y"$'\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Plan saved to ${saved}"* ]]
     grep -qx 'hostname=newbox' "$saved"
@@ -142,9 +146,9 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: offers 'Exit (back to OM)' when launched by OM" {
-    OM_LAUNCHED_BY=om run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'14\ny\n'
+    OM_LAUNCHED_BY=om run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'15\ny\n'
     [ "$status" -eq 0 ]
-    [[ "$output" == *"14) Exit (back to OM)"* ]]
+    [[ "$output" == *"15) Exit (back to OM)"* ]]
 }
 
 @test "omi: fails with INCOMPATIBLE when the shared library is missing or too old" {
@@ -172,7 +176,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: the disk step shows every disk; unusable ones are disabled with a reason" {
-    run "$OMI" --export-plan "$PLAN" <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n4\n6\n1\n1\n1\n'
+    run "$OMI" --export-plan "$PLAN" <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n4\n6\n1\n1\n1\n1\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) TEST SSD 500  465.7 GiB  sata - Empty disk"* ]]
     [[ "$output" == *"2) TEST HDD 250  232.8 GiB  sata  [in use: simulation only] - Disk in use (/mnt/data is mounted). Contains: sdb1 ext4 232.8 GiB"* ]]
@@ -183,7 +187,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: a short encryption passphrase is rejected" {
-    run "$OMI" --export-plan "$PLAN" <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n2\nshort\nlong-enough\nlong-enough\n'
+    run "$OMI" --export-plan "$PLAN" <<<$'1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n1\n2\nshort\nlong-enough\nlong-enough\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Use at least 8 characters"* ]]
     grep -qx 'encrypt=true' "$PLAN"
@@ -206,9 +210,9 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: Install from the summary runs the whole simulated installation" {
-    # summary: 13 = Install -> passwords -> ERASE sda -> result; 14 = exit -> y
+    # summary: 14 = Install -> passwords -> ERASE sda -> result; 15 = exit -> y
     run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" \
-        <<<$'13\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sda\n14\ny\n'
+        <<<$'14\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sda\n15\ny\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Erase disk (simulation: nothing will be erased)"* ]]
     [[ "$output" == *"[1/14] Checking the system"* ]]
@@ -224,7 +228,7 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 
 @test "omi: a wrong erase confirmation runs nothing" {
     run "$OMI" --plan "${OM_FIXTURES}/omi/valid-plan.conf" \
-        <<<$'13\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sdb\n14\ny\n'
+        <<<$'14\nsecret1\nsecret1\nluks-pass-1\nluks-pass-1\nERASE sdb\n15\ny\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"Nothing was changed"* ]]
     [[ "$output" != *"[1/14]"* ]]
@@ -233,13 +237,13 @@ QUICK_TAIL=$'alice\npw\npw\n1\n1\n1\n1\n1\n1\n'
 }
 
 @test "omi: --experimental-install is accepted and still simulates off the live ISO" {
-    run "$OMI" --experimental-install --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'14\ny\n'
+    run "$OMI" --experimental-install --plan "${OM_FIXTURES}/omi/valid-plan.conf" <<<$'15\ny\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"SIMULATION - nothing will be changed"* ]]
 }
 
 @test "omi: Omarchy is listed but points to its official ISO" {
-    run "$OMI" --export-plan "$PLAN" <<<$'3\n1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n1\n'
+    run "$OMI" --export-plan "$PLAN" <<<$'3\n1\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"3) Omarchy [unavailable: Omarchy 4 installs only from its official ISO (omarchy.org)]"* ]]
     [[ "$output" == *"Option 3 is not available"* ]]

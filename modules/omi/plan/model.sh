@@ -21,6 +21,8 @@
 #   home_disk=                      (empty = /home on the system disk; otherwise
 #                                    a second stable link, WHOLE disk erased,
 #                                    one partition mounted at /home)
+#   root_size=                      (GiB; empty = the rest of the system disk)
+#   home_size=                      (GiB; empty = the whole home disk)
 #   filesystem=ext4                 (ext4 | btrfs; also used for /home)
 #   encrypt=false                   (true = LUKS2 for both disks; the
 #                                    passphrase is never stored)
@@ -38,7 +40,7 @@ __OMI_PLAN_MODEL_LOADED=1
 
 declare -gA OMI_PLAN=()
 readonly -a OMI_PLAN_FIELDS=(distro keymap locale timezone hostname username environment bootloader
-    disk home_disk filesystem encrypt)
+    disk home_disk root_size home_size filesystem encrypt)
 
 omi::plan::get() {
     printf '%s' "${OMI_PLAN[${1:-}]:-}"

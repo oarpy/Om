@@ -7,6 +7,12 @@ All notable changes to OM are documented here. Versions follow
 
 ### Added
 
+- **OMI: choose the size of the partitions.** A new wizard step (*Partition
+  sizes*, plan fields `root_size` and `home_size`, whole GiB) makes the root
+  and `/home` partitions smaller than the whole disk; the rest stays
+  unallocated and the erase confirmation says how much. By default nothing
+  changes: each partition takes all the space.
+
 - **OMI: `/home` on its own disk.** A new optional wizard step (*Home disk*,
   plan field `home_disk`) puts `/home` on a second disk, for example the
   system on an NVMe drive and `/home` on a hard disk. That disk is erased and

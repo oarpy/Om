@@ -22,6 +22,7 @@ omi::step::home() {
 
     if (( ${#OMI_PICK_DEVS[@]} == 0 )); then
         omi::plan::set home_disk ""
+        omi::plan::set home_size ""
         return 3
     fi
 
@@ -33,9 +34,9 @@ omi::step::home() {
     om::nav::menu choice "$(omi::wizard::heading "Home disk (will be erased)")" "$(omi::wizard::subtitle)" \
         labels enabled hints || return 1
 
-    if [[ -z "${devs[choice]}" ]]; then
-        omi::plan::set home_disk ""
-    else
-        omi::plan::set home_disk "$(omi::disks::get "${devs[choice]}" id)"
-    fi
+    local chosen=""
+    [[ -n "${devs[choice]}" ]] && chosen="$(omi::disks::get "${devs[choice]}" id)"
+    # A size chosen for another disk (or for none) does not carry over.
+    [[ "$chosen" == "$(omi::plan::get home_disk)" ]] || omi::plan::set home_size ""
+    omi::plan::set home_disk "$chosen"
 }

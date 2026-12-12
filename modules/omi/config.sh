@@ -25,6 +25,8 @@ declare -grA OMI_DEFAULTS=(
     [environment]="minimal"
     [disk]=""
     [home_disk]=""
+    [root_size]=""
+    [home_size]=""
     [encrypt]="false"
 )
 
@@ -35,6 +37,10 @@ OMI_ZONE_TAB="${OMI_ZONE_TAB:-/usr/share/zoneinfo/zone1970.tab}"
 
 # Smallest disk OMI accepts as installation target (20 GiB).
 OMI_MIN_DISK_BYTES="${OMI_MIN_DISK_BYTES:-21474836480}"
+
+# Smallest partitions OMI accepts when the user chooses a size, in GiB.
+OMI_MIN_ROOT_GIB="${OMI_MIN_ROOT_GIB:-10}"
+OMI_MIN_HOME_GIB="${OMI_MIN_HOME_GIB:-1}"
 
 # Mount point of the system being installed.
 OMI_TARGET="${OMI_TARGET:-/mnt}"
