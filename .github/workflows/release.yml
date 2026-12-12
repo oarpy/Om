@@ -1,0 +1,93 @@
+# Publishes a release when a version tag is pushed.
+#
+#   git tag v0.8.0 && git push origin v0.8.0
+#
+# It runs in the "release" environment, which must require a manual approval
+# and hold the three secrets below (docs/development.md, "Publishing from
+# GitHub"). The signing key is as powerful as the release: it is only ever
+# written to the runner's temporary directory, and removed at the end.
+#
+#   OM_RELEASE_KEY      the Ed25519 private key (PEM) of shared/keys/release.pub
+#   OM_RELEASE_KEY_PASSPHRASE
+#                       its passphrase, when the key is protected (optional)
+#   OM_FTP_USER         the hosting plan's FTP user
+#   OM_FTP_PASSWORD     that user's password
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The tag matches VERSION and is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(cat VERSION)"
+          if [[ "$TAG" != "v${version}" ]]; then
+            echo "::error::the tag is ${TAG}, but VERSION is ${version}"
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::${TAG} is not on main: only commits that are in main are released"
+            exit 1
+          fi
+
+      - name: Install Go (the version the Oms shell and omctl ask for)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: modules/oms/omctl/go.mod
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats shellcheck libarchive-tools
+
+      - name: Checks
+        env:
+          SHELLCHECK_OPTS: --exclude=SC2317
+        run: |
+          make check
+          make shell-check
+
+      - name: Build and sign
+        env:
+          OM_RELEASE_KEY: ${{ secrets.OM_RELEASE_KEY }}
+          OM_RELEASE_KEY_PASSPHRASE: ${{ secrets.OM_RELEASE_KEY_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          [[ -n "$OM_RELEASE_KEY" ]] || { echo "::error::the OM_RELEASE_KEY secret is not set"; exit 1; }
+          key="${RUNNER_TEMP}/om-release.key"
+          (umask 077 && printf '%s\n' "$OM_RELEASE_KEY" >"$key")
+          scripts/build.sh --key "$key" --output "${RUNNER_TEMP}/dist"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f -- "${RUNNER_TEMP}/om-release.key"
+
+      - name: Check before uploading
+        run: scripts/publish.sh --dist "${RUNNER_TEMP}/dist" --dry-run
+
+      - name: Publish
+        env:
+          OM_FTP_USER: ${{ secrets.OM_FTP_USER }}
+          OM_FTP_PASSWORD: ${{ secrets.OM_FTP_PASSWORD }}
+        run: scripts/publish.sh --dist "${RUNNER_TEMP}/dist"

@@ -7,12 +7,26 @@ All notable changes to OM are documented here. Versions follow
 
 ### Added
 
+- **Releases can be published from GitHub.** Pushing a `v<version>` tag runs
+  `.github/workflows/release.yml` in a protected `release` environment: it
+  checks the tag, runs the checks, builds and signs, and publishes with the
+  new `scripts/publish.sh`, which verifies the signature, refuses a version
+  that is not newer than the published one, uploads the archive first and
+  reads the manifest and the installer back from the site. A new
+  `.github/workflows/ci.yml` runs the checks and an unsigned build on every
+  pull request. Setup: `docs/development.md`, "Publishing from GitHub".
+- `scripts/build.sh` signs with a passphrase-protected key when the passphrase
+  is in `OM_RELEASE_KEY_PASSPHRASE`.
+
+## [0.8.0] — Separate /home, partition sizes and OMS in the new system (OMI 0.8.0, OMS 0.8.0)
+
+### Added
+
 - **OMI: choose the size of the partitions.** A new wizard step (*Partition
   sizes*, plan fields `root_size` and `home_size`, whole GiB) makes the root
   and `/home` partitions smaller than the whole disk; the rest stays
   unallocated and the erase confirmation says how much. By default nothing
   changes: each partition takes all the space.
-
 - **OMI: `/home` on its own disk.** A new optional wizard step (*Home disk*,
   plan field `home_disk`) puts `/home` on a second disk, for example the
   system on an NVMe drive and `/home` on a hard disk. That disk is erased and

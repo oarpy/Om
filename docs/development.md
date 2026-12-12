@@ -117,6 +117,71 @@ and refuses to sign when the key is not the private half of
 
 6. Tag the commit (`git tag v<version>`).
 
+### Publishing from GitHub
+
+Steps 4 and 5 can run on GitHub instead of on your machine
+(`.github/workflows/release.yml`). Pushing a tag does the whole release:
+
+```bash
+git tag v0.8.0 && git push origin v0.8.0
+```
+
+The workflow, in the `release` environment:
+
+1. checks that the tag is `v` plus the content of `VERSION`, and that the
+   tagged commit is in `main`
+2. runs `make check` and `make shell-check`
+3. builds and signs with `scripts/build.sh`; the key is written to the
+   runner's temporary directory and removed at the end
+4. runs `scripts/publish.sh --dry-run`, then `scripts/publish.sh`:
+   it verifies the signature with `shared/keys/release.pub`, refuses a
+   version that is not newer than the published one, uploads (archive first)
+   and reads the manifest and the installer back from the site
+
+`scripts/publish.sh` also works by hand: after step 4,
+`OM_FTP_USER=… OM_FTP_PASSWORD=… scripts/publish.sh` (add `--dry-run` to
+check without uploading).
+
+`.github/workflows/ci.yml` runs `make check` and an unsigned build on every
+pull request and every push to `main`. It uses no secrets.
+
+#### One-time setup (repository settings)
+
+The signing key decides what every user's `curl … | bash` and `om update`
+installs, so these settings are part of the release process, not an extra:
+
+1. **Environment.** *Settings → Environments → New environment*, named
+   `release`.
+   - *Required reviewers*: you (and anyone else who may approve a release).
+     Every release then waits for an approval before it can touch a secret.
+   - *Deployment branches and tags*: only tags matching `v*`.
+2. **Secrets of that environment** (not repository secrets, so no other
+   workflow can read them):
+
+   | Secret | Value |
+   |---|---|
+   | `OM_RELEASE_KEY` | the whole PEM of the Ed25519 private key whose public half is `shared/keys/release.pub` |
+   | `OM_RELEASE_KEY_PASSPHRASE` | its passphrase, if you created it with one (as step "Once: create the release key" suggests); leave it out for an unprotected key |
+   | `OM_FTP_USER` | the hosting plan's FTP user |
+   | `OM_FTP_PASSWORD` | that user's password |
+
+3. **Protect the tags.** *Settings → Rules → Rulesets*: a ruleset for tags
+   `v*` that restricts creation, updates and deletion to the maintainers.
+4. **Protect `main` and `.github/`.** Require pull requests for `main`, and
+   add a `CODEOWNERS` rule for `/.github/` so a workflow cannot change
+   without a maintainer's review.
+
+What this does and does not protect: a person who can push a tag still needs
+a reviewer's approval to run the release, and the key is available only to
+runs from `v*` tags. Anyone who can **change the workflow on a tag** can make
+it print the key, so keep step 3 and 4 strict. If you suspect the key leaked,
+replace the key as described in [Once: create the release key](#once-create-the-release-key)
+and remove the secrets.
+
+The actions in the workflows are referenced by tag (`actions/checkout@v4`,
+`actions/setup-go@v5`). For stricter control, replace the tags with the
+commit SHAs they point to, and let Dependabot update them.
+
 ### What a build contains
 
 - `om-<version>.tar.gz` holds the tracked files under the paths listed in

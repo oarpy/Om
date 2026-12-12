@@ -1,0 +1,35 @@
+# Checks every change: lint, the test suites and an unsigned release build.
+# It uses no secrets and cannot publish anything.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the tools the checks need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats shellcheck libarchive-tools
+
+      - name: Lint and tests
+        # Ubuntu's ShellCheck (0.9) reports SC2317 for functions that tests
+        # define and call indirectly; the version used for development does not.
+        env:
+          SHELLCHECK_OPTS: --exclude=SC2317
+        run: make check
+
+      - name: A release can be built (unsigned)
+        run: scripts/build.sh --output "${RUNNER_TEMP}/dist"
