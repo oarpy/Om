@@ -40,6 +40,12 @@ source "${OMS_DIR}/settings.sh"
 source "${OMS_DIR}/components/registry.sh"
 # shellcheck source=modules/oms/components/sources.sh
 source "${OMS_DIR}/components/sources.sh"
+# shellcheck source=modules/oms/setup/system-files.sh
+source "${OMS_DIR}/setup/system-files.sh"
+# shellcheck source=modules/oms/setup/aur.sh
+source "${OMS_DIR}/setup/aur.sh"
+# shellcheck source=modules/oms/setup/services.sh
+source "${OMS_DIR}/setup/services.sh"
 # shellcheck source=modules/oms/components/session.sh
 source "${OMS_DIR}/components/session.sh"
 # shellcheck source=modules/oms/components/manager.sh

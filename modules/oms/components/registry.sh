@@ -21,6 +21,10 @@
 #   detect_package        (environments) package that means "installed"
 #   session_command       (environments) the command that starts the session
 #                         from a TTY; OMS starts it at login (components/session.sh)
+#   category              the wizard page the component is listed on (setup/categories.conf)
+#   needs_any             ids of which at least one must be installed or selected
+#   conflicts             ids that cannot be selected together with this one
+#   login_manager         systemd unit of a login manager (enabled as THE login manager)
 #   compositors           (the Oms shell) environment ids it can be connected
 #                         to, comma list (components/session.sh)
 #   requires              other components applied together with this one
@@ -102,13 +106,25 @@ oms::registry::_load_one() {
         oms::registry::_error "$conf" "invalid session_command"
         return 1
     fi
+    for field in category login_manager; do
+        if [[ -n "${entry[$field]:-}" && ! "${entry[$field]}" =~ ^[a-z][a-z0-9.@-]*$ ]]; then
+            oms::registry::_error "$conf" "invalid ${field}"
+            return 1
+        fi
+    done
+    for field in needs_any conflicts; do
+        if [[ -n "${entry[$field]:-}" && ! "${entry[$field]}" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]]; then
+            oms::registry::_error "$conf" "invalid ${field}"
+            return 1
+        fi
+    done
     if [[ -n "${entry[compositors]:-}" && ! "${entry[compositors]}" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]]; then
         oms::registry::_error "$conf" "invalid compositors"
         return 1
     fi
 
     for field in id name description type order available unavailable_reason session detect_package requires \
-        session_command compositors; do
+        session_command compositors category needs_any conflicts login_manager; do
         OMS_COMPONENTS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMS_COMPONENTS["${id}:dir"]="$dir"

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Test double for systemctl: records the call.
+[[ -n "${OM_TEST_SYSTEMCTL_LOG:-}" ]] && printf 'systemctl %s\n' "$*" >>"$OM_TEST_SYSTEMCTL_LOG"
+[[ -n "${OM_TEST_SYSTEMCTL_FAIL:-}" ]] && exit 1
+exit 0

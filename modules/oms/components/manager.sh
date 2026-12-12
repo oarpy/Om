@@ -40,6 +40,8 @@ __OMS_MANAGER_LOADED=1
 
 declare -ga OMS_INSPECT_REQUIRED=() OMS_INSPECT_REQUIRED_MISSING=()
 declare -ga OMS_INSPECT_OPTIONAL=() OMS_INSPECT_OPTIONAL_MISSING=()
+# AUR packages (packages/aur.list) and which of them are missing; see setup/aur.sh.
+declare -ga OMS_INSPECT_AUR=() OMS_INSPECT_AUR_MISSING=()
 # Missing required packages that the sync databases do not offer.
 declare -ga OMS_INSPECT_UNAVAILABLE=()
 # Absolute destination paths.
@@ -191,6 +193,9 @@ oms::component::inspect() {
 
     OMS_INSPECT_REQUIRED=() OMS_INSPECT_REQUIRED_MISSING=()
     OMS_INSPECT_OPTIONAL=() OMS_INSPECT_OPTIONAL_MISSING=()
+    OMS_INSPECT_AUR=() OMS_INSPECT_AUR_MISSING=()
+    OMS_INSPECT_SERVICES=() OMS_INSPECT_LOGIN_MANAGER=""
+    OMS_INSPECT_SYSTEM=() OMS_INSPECT_SYSTEM_PENDING=() OMS_INSPECT_SYSTEM_SRC=()
     OMS_INSPECT_UNAVAILABLE=()
     OMS_INSPECT_FILES=() OMS_INSPECT_FILES_CREATE=() OMS_INSPECT_FILES_UPDATE=()
     OMS_INSPECT_SOURCES=()
@@ -212,6 +217,15 @@ oms::component::inspect() {
         list=()
         om::pkg::read_list "${dir}/packages/optional.list" list || return 1
         oms::component::_merge OMS_INSPECT_OPTIONAL "${list[@]}"
+        list=()
+        om::pkg::read_list "${dir}/packages/aur.list" list || return 1
+        oms::component::_merge OMS_INSPECT_AUR "${list[@]}"
+        list=()
+        om::pkg::read_list "${dir}/services.list" list || return 1
+        oms::component::_merge OMS_INSPECT_SERVICES "${list[@]}"
+        [[ -z "$(oms::registry::get "$member" login_manager)" ]] \
+            || OMS_INSPECT_LOGIN_MANAGER="$(oms::registry::get "$member" login_manager)"
+        oms::system::collect "$member" || return 1
         for provider in "${OMS_FILE_PROVIDERS[@]}"; do
             "$provider" "$member" || return 1
         done
@@ -229,6 +243,8 @@ oms::component::inspect() {
 
     om::pkg::missing OMS_INSPECT_REQUIRED_MISSING "${OMS_INSPECT_REQUIRED[@]}"
     om::pkg::missing OMS_INSPECT_OPTIONAL_MISSING "${OMS_INSPECT_OPTIONAL[@]}"
+    om::pkg::missing OMS_INSPECT_AUR_MISSING "${OMS_INSPECT_AUR[@]}"
+    oms::system::pending
     for package in "${OMS_INSPECT_REQUIRED_MISSING[@]}"; do
         om::pkg::available "$package" || OMS_INSPECT_UNAVAILABLE+=("$package")
     done
@@ -245,9 +261,11 @@ oms::component::inspect() {
     applied_files=$(( ${#OMS_INSPECT_FILES[@]} - ${#OMS_INSPECT_FILES_CREATE[@]} - ${#OMS_INSPECT_FILES_UPDATE[@]} ))
     applied_sources=$(( ${#OMS_SRC_KEYS[@]} - ${#OMS_INSPECT_FETCH_PENDING[@]} ))
     if (( ${#OMS_INSPECT_REQUIRED_MISSING[@]} == 0 && applied_files == ${#OMS_INSPECT_FILES[@]} \
-        && ${#OMS_INSPECT_FETCH_PENDING[@]} == 0 )); then
+        && ${#OMS_INSPECT_FETCH_PENDING[@]} == 0 && ${#OMS_INSPECT_AUR_MISSING[@]} == 0 \
+        && ${#OMS_INSPECT_SYSTEM_PENDING[@]} == 0 )); then
         OMS_INSPECT_STATE="applied"
-    elif (( present_required == 0 && applied_files == 0 && applied_sources == 0 )); then
+    elif (( present_required == 0 && applied_files == 0 && applied_sources == 0 \
+        && ${#OMS_INSPECT_AUR_MISSING[@]} == ${#OMS_INSPECT_AUR[@]} )); then
         OMS_INSPECT_STATE="absent"
     else
         OMS_INSPECT_STATE="partial"
@@ -306,6 +324,7 @@ oms::component::apply() {
     fi
     (( ${#skipped[@]} == 0 )) \
         || OMS_APPLY_LOG+=("Optional packages skipped (not in your repositories): ${skipped[*]}")
+    oms::aur::stage || return 1
 
     # inspect's results are reused below; keep the list before sources run.
     pending=("${OMS_INSPECT_FETCH_PENDING[@]}")
@@ -347,6 +366,8 @@ oms::component::apply() {
         OMS_APPLY_LOG+=("Configuration: already up to date")
     fi
 
+    oms::system::stage "$backup_root" || return 1
+    oms::services::stage || return 1
     oms::session::after_apply "$id"
 
     om::log::info "components: ${id} applied"

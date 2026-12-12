@@ -19,7 +19,8 @@
 #   om::pkg::is_installed <name>         true when installed (or provided)
 #   om::pkg::missing <array_var> <names...>   names not satisfied locally
 #   om::pkg::available <name>            present in the sync databases
-#   om::pkg::install <names...>          sudo pacman -S --needed (interactive)
+#   om::pkg::install <names...>          sudo pacman -S --needed (interactive; with
+#                                        OM_PKG_NOCONFIRM=1 it adds --noconfirm)
 #   om::pkg::aur_helper                  prints yay, paru or nothing
 
 [[ -n "${__OM_LIB_PACKAGES_LOADED:-}" ]] && return 0
@@ -101,7 +102,9 @@ om::pkg::install() {
     fi
 
     om::sys::is_root || cmd=(sudo)
-    cmd+=(pacman -S --needed -- "$@")
+    cmd+=(pacman -S --needed)
+    [[ "${OM_PKG_NOCONFIRM:-0}" == "1" ]] && cmd+=(--noconfirm)
+    cmd+=(-- "$@")
     om::exec::run --passthrough -- "${cmd[@]}"
 }
 

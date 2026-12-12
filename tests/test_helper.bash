@@ -147,7 +147,7 @@ om_load_oms() {
     OMS_DIR="${OM_TEST_ROOT}/modules/oms"
     export OMS_COMPONENT_PATHS="${OM_FIXTURES}/oms/components"
     local file
-    for file in config.sh settings.sh components/registry.sh components/sources.sh components/session.sh components/manager.sh detect.sh \
+    for file in config.sh settings.sh components/registry.sh components/sources.sh setup/system-files.sh setup/aur.sh setup/services.sh components/session.sh components/manager.sh detect.sh \
         ai/targets.sh ai/assets.sh ai/engram.sh tui/status.sh tui/components.sh tui/ai.sh tui/menu.sh; do
         # shellcheck source=/dev/null
         source "${OMS_DIR}/${file}"
