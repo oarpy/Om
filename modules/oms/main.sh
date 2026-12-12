@@ -46,6 +46,10 @@ source "${OMS_DIR}/setup/system-files.sh"
 source "${OMS_DIR}/setup/aur.sh"
 # shellcheck source=modules/oms/setup/services.sh
 source "${OMS_DIR}/setup/services.sh"
+# shellcheck source=modules/oms/setup/categories.sh
+source "${OMS_DIR}/setup/categories.sh"
+# shellcheck source=modules/oms/setup/selection.sh
+source "${OMS_DIR}/setup/selection.sh"
 # shellcheck source=modules/oms/components/session.sh
 source "${OMS_DIR}/components/session.sh"
 # shellcheck source=modules/oms/components/manager.sh
