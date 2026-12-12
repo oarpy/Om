@@ -1,6 +1,9 @@
 # OMS setup wizard — design
 
 Status: proposed, waiting for approval. Nothing here is built yet.
+Reviewed once by an independent reader; the answers are in "Calls made
+while reviewing". Marked **(call)** wherever the builder, not the user,
+decided.
 
 ## Intent
 
@@ -138,8 +141,8 @@ Data only, discovered the way components already are.
 
 - **Categories** are declared once in `modules/oms/catalog/categories.conf`:
   `id`, `title`, `description`, `order`, `mode` (`single`|`multi`),
-  `required` (a single category that must have a choice, e.g. desktop), and
-  default selection.
+  and default selection. No category is mandatory: the wizard is "install a
+  selection", not "set up a desktop" **(call)**.
 - **Items** are components. They gain the field `category=<id>`, and
   directories under `modules/oms/apps/<id>/` hold the new ones (terminals,
   browsers, file managers, fonts, login managers, tools, AI CLIs). The
@@ -162,7 +165,7 @@ it ships; those that do not exist are removed, not guessed):
 
 | Category | Mode | Items |
 |---|---|---|
-| Desktop | single, required | Hyprland, Niri, Umbriel |
+| Desktop | single | Hyprland, Niri, Umbriel |
 | Shell | multi | Oms shell (default on for Hyprland and Niri) |
 | Login manager | single, default none | none, SDDM, greetd + tuigreet, ly |
 | Terminal | single, default Kitty | Kitty, Alacritty, Ghostty, Foot |
@@ -184,10 +187,21 @@ Pages: **Welcome** (what was detected: distribution, session, whether an AUR
 helper exists, installed items) → one page per category in `order` → **Summary**
 → **Install** → **Finish**.
 
-- Defaults: an installed environment is preselected; otherwise nothing in a
-  `required` category, and Next on it is refused with a message.
+- Defaults: an installed environment is preselected; otherwise the page
+  starts with nothing chosen and Next is allowed, so someone who only wants
+  fonts and tools can finish **(call)**.
+- Items that are **already installed** show `installed`, start selected and
+  locked: unchecking has no effect because uninstalling is a non-goal, and
+  they are not counted as work to do on the summary **(call)**.
 - Selecting an item that `conflicts` with another one deselects the other and
   says so.
+- A rule that spans categories uses `needs_any=<ids>` in `component.conf`: at
+  least one of those ids must be installed or selected in the same run. The
+  Oms shell has `needs_any=hyprland,niri`; choosing it with Umbriel only is
+  **blocked** on that page with the reason, not merely warned **(call)**.
+  The OM skills and agents have `needs_any=claude-code,opencode` and install
+  into whichever of those exist after the run, using the existing
+  `ai/targets` mechanism **(call)**.
 - **Summary** lists every chosen item by category, the number of packages from
   the repositories and from the **AUR (named one by one)**, the services that
   will be enabled, the files that will be replaced (and that they are backed
@@ -213,14 +227,32 @@ first failing stage, says which, and can be run again.
    `paru` or `yay`, whichever is installed. **If neither is**, OMS builds
    `paru-bin` from the AUR as the user (`git`, `base-devel` first, from the
    repositories; `makepkg --noconfirm`), tells the user it is doing so on the
-   summary page, and then uses it. Never as root.
+   summary page, and then uses it. Never as root. Privileges **(call)**:
+   - `paru`, `yay` and `makepkg` refuse to run as root and call `sudo pacman`
+     themselves. The engine asks for the `sudo` password once, up front
+     (`sudo -v`), and keeps the timestamp alive in the background until the
+     install ends (stopped by a trap, also on failure).
+   - If OMS runs **as root** (outside the handoff) and the selection has AUR
+     items, the wizard refuses that selection and says to run it as the
+     normal user; it does not drop privileges on its own. Repository-only
+     selections still work as root.
+   - In the OMI handoff the wizard runs as the new user with the temporary
+     passwordless `sudo` rule, so no password is asked, and the AUR build
+     uses the network and disk of the installed system through
+     `arch-chroot`.
 4. Pinned sources and builds (existing mechanism).
 5. Files, with backups (existing mechanism).
 6. Services: `systemctl enable` for the units of the chosen items. If another
-   login manager is already enabled, the summary says it will be replaced.
+   login manager is already enabled, the summary says it will be replaced
+   (disabled, not removed).
 7. Post-apply (existing): connect the Oms shell to the compositors; start the
-   session at login on tty1 **unless a login manager was chosen** (a login
-   manager starts the session itself, and both would fight).
+   session at login on tty1 **unless a login manager is in charge** (a login
+   manager starts the session itself, and both would fight). A login manager
+   is in charge when one was chosen **or one is already enabled**. The page
+   "Login manager: none" means "leave the system's login as it is", not
+   "remove the one I have" **(call)**. When a login manager becomes
+   active, the old `OMS session` block in `~/.bash_profile` is removed, so a
+   later run is consistent **(call)**.
 8. The chosen terminal is stored in the settings (`terminal=<id>`), and a
    small program, `oms-terminal`, installed in `/usr/local/bin`, opens it.
    Keybindings call `oms-terminal`, so changing the terminal never means
@@ -246,9 +278,13 @@ the page's output pane, never silently into the log.
 ### 6. The handoff
 
 OMI's end-of-installation offer keeps working, but runs `om run oms setup`
-instead of the generic menu: the manifest gains `target_setup_args=setup`,
-which Core appends. The wizard runs inside the chroot as the new user with
-the temporary sudo rule, as today.
+instead of the generic menu. The field `target_setup_args=setup` goes in
+OMS's `module.conf` (next to `target_setup=true`), is read and validated by
+`core/registry.sh` (words of letters, digits and hyphens only) and appended
+by `om::handoff::_setup`. It is not part of the handoff file **(call)**. The
+wizard runs **interactively** inside the chroot as the new user, with the
+terminal and the temporary sudo rule, as today; there is no preseeded mode in
+the handoff **(call)**.
 
 ### 7. Keybindings
 
@@ -277,11 +313,19 @@ they are.
 | Super+Shift+Slash | keyboard shortcuts cheatsheet, if the shell has one | none |
 | volume, brightness, mute, media keys | as they are | same |
 
+`Super+V` (clipboard) and `Super+Tab` (overview) were checked in
+`Config.qml` and are unchanged. `Super+Shift+Slash` is added only if the shell
+already has an action for it; otherwise it is left out **(call)**. Umbriel's
+own bindings are out of scope **(call)**.
+
 Moving the launcher to Super+Space frees Super; moving settings and
 wallpapers keeps them reachable. The bind that today uses Super+Space
 (toggle floating) and any other that the table displaces get a new free key,
 chosen by the builder and listed in `docs/oms.md`. A test asserts that **no key
-combination is bound twice** in the defaults. Where DMS binds an action the
+combination is bound twice** in the defaults. It extracts the key and
+modifiers from `Config.qml` (the shell's binds and the `custom` list) and from
+the starter files with plain text tools, rather than parsing QML or the
+compositors' formats **(call)**. Where DMS binds an action the
 Oms shell does not have (media dashboard, process list, notifications), it is
 left out and listed as "not mapped" in the docs.
 
@@ -305,8 +349,13 @@ statement in `core/lib/packages.sh` that AUR helpers are only detected.
   graphical login.** The summary states it; the previous one is not removed,
   only disabled; a re-run can restore it.
 - **A package name that does not exist or was renamed** breaks the whole
-  transaction. Mitigation: the extended `check-packages.sh`, and the first
-  failing stage is reported with the log, so a rerun after fixing is cheap.
+  transaction. Mitigation: `scripts/check-packages.sh --online` is extended to
+  the new lists, and to AUR names through the AUR RPC
+  (`aur.archlinux.org/rpc`). Both archlinux.org and the AUR RPC are reachable
+  from the development environment, so the catalog is verified before it
+  ships and an entry that fails is dropped, not shipped unverified **(call)**.
+  The first failing stage is also reported with the log, so a rerun after
+  fixing is cheap.
 - **Nothing is validated on a real Arch system.** The tests use doubles for
   `pacman`, the AUR helper, `sudo` and `systemctl`.
 
@@ -331,3 +380,24 @@ File and function names; the exact look of the pages; plain-mode wording;
 keys for the binds the table displaces; which items start preselected inside
 each category; how the Install page lays out its log pane; how the batch engine
 shares code with the existing single-component apply.
+
+## Calls made while reviewing
+
+An independent reader of this document asked seven questions. None needed the
+user; these are the answers, all marked **(call)** above:
+
+1. "Login manager: none" leaves the system's login alone; the tty1 start is
+   skipped when a login manager is chosen or already enabled, and the old
+   block is removed when one becomes active.
+2. AUR builds run as the normal user; `sudo -v` once with a keep-alive; as
+   root an AUR selection is refused; in the handoff the NOPASSWD rule applies.
+3. No category is mandatory: the wizard installs a selection.
+4. Cross-category rules use `needs_any=`; Oms shell with Umbriel only is
+   blocked; OM skills and agents need an AI CLI installed or selected.
+5. `target_setup_args` lives in OMS's `module.conf`; the handoff wizard is
+   interactive; installed items are shown selected and locked.
+6. Package names are verified against archlinux.org and the AUR RPC before
+   shipping; failures are dropped.
+7. Bind defaults are tested by extraction from `Config.qml` and the starter
+   files; Umbriel is out of scope; `Super+Shift+Slash` only if an action
+   exists.
