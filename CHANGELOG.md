@@ -5,16 +5,29 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
-### Fixed
-
-- **OMS stayed invisible after OMI offered to set it up.** In the handoff, the
-  command that runs OMS inside the new system went through `om::exec::run`
-  without `--passthrough`, so everything the interactive OMS drew was written
-  to the log file and the user was left at an empty terminal. OMS and OM's own
-  installation in the new system now get the terminal.
-
 ### Added
 
+- **OMS setup wizard.** `om run oms` opens with **Install**: a Calamares-style TUI
+  with a page per category (desktop, shell, login manager, terminal, browser,
+  file manager, fonts, AI agents, tools), a summary and one installation of
+  everything chosen: one `pacman` call, one AUR call, then files, system files,
+  services and connections, with `--noconfirm` and one `sudo` password. It
+  works from the command line too (`om run oms setup --<category> ids --yes`,
+  `--list`, `--selection`, `--export-selection`, `--dry-run`). The previous
+  one-component-at-a-time flow stays in the menu.
+- **AUR packages are accepted**, only for items the user chooses, built as the
+  normal user (never root), marked `[AUR]` and named on the summary. This
+  reverses the earlier rule that OMS never builds AUR packages.
+- **SDDM is the default login manager**, with a theme made of the Oms shell's
+  wallpapers and the brand palette. Not run in a real SDDM yet.
+- A catalog of apps (`modules/oms/apps/`): terminals, browsers, file managers,
+  fonts, AI agents and tools, plus services, login managers and system files as
+  catalog features; `scripts/check-packages.sh --online` also checks AUR names.
+- **Keybindings like Dank Material Shell's** in the Oms shell: `Super+Enter`
+  terminal, `Super+Q`/`Alt+F4` close, `Super+Space` launcher, `Super+Alt+L`
+  lock, `Super+Comma` settings, `Super+Y` wallpapers. New `oms-terminal`.
+- `om::ui::choose` (check boxes and radio buttons) in the shared TUI layer,
+  `om::fs::remove_block`, `target_setup_args` in the module manifest.
 - **Releases can be published from GitHub.** Pushing a `v<version>` tag runs
   `.github/workflows/release.yml` in a protected `release` environment: it
   checks the tag, runs the checks, builds and signs, and publishes with the
@@ -25,6 +38,14 @@ All notable changes to OM are documented here. Versions follow
   pull request. Setup: `docs/development.md`, "Publishing from GitHub".
 - `scripts/build.sh` signs with a passphrase-protected key when the passphrase
   is in `OM_RELEASE_KEY_PASSPHRASE`.
+
+### Fixed
+
+- **OMS stayed invisible after OMI offered to set it up.** In the handoff, the
+  command that runs OMS inside the new system went through `om::exec::run`
+  without `--passthrough`, so everything the interactive OMS drew was written
+  to the log file and the user was left at an empty terminal. OMS and OM's own
+  installation in the new system now get the terminal.
 
 ## [0.8.0] — Separate /home, partition sizes and OMS in the new system (OMI 0.8.0, OMS 0.8.0)
 

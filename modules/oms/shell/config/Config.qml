@@ -1521,7 +1521,7 @@ Singleton {
             property JsonObject oms: JsonObject {
                 property JsonObject launcher: JsonObject {
                     property list<string> modifiers: ["SUPER"]
-                    property string key: "Super_L"
+                    property string key: "SPACE"
                 property var action: ({ "id": "oms.launcher", "args": {} })
             }
             property JsonObject dashboard: JsonObject {
@@ -1556,17 +1556,17 @@ Singleton {
             }
             property JsonObject wallpapers: JsonObject {
                 property list<string> modifiers: ["SUPER"]
-                property string key: "COMMA"
+                property string key: "Y"
                 property var action: ({ "id": "oms.wallpapers", "args": {} })
             }
             property JsonObject system: JsonObject {
                 property JsonObject config: JsonObject {
-                    property list<string> modifiers: ["SUPER", "SHIFT"]
-                    property string key: "C"
+                    property list<string> modifiers: ["SUPER"]
+                    property string key: "COMMA"
                     property var action: ({ "id": "oms.config", "args": {} })
                 }
                 property JsonObject lockscreen: JsonObject {
-                    property list<string> modifiers: ["SUPER"]
+                    property list<string> modifiers: ["SUPER", "ALT"]
                     property string key: "L"
                     property var action: ({ "id": "system.lock", "args": {} })
                 }
@@ -1620,18 +1620,18 @@ Singleton {
             // Default getters
             readonly property var defaultOmsBinds: {
                 "oms": {
-                    "launcher": { "modifiers": ["SUPER"], "key": "Super_L", "action": { "id": "oms.launcher", "args": {} } },
+                    "launcher": { "modifiers": ["SUPER"], "key": "SPACE", "action": { "id": "oms.launcher", "args": {} } },
                     "dashboard": { "modifiers": ["SUPER"], "key": "D", "action": { "id": "oms.dashboard", "args": {} } },
                     "assistant": { "modifiers": ["SUPER"], "key": "A", "action": { "id": "oms.assistant", "args": {} } },
                     "clipboard": { "modifiers": ["SUPER"], "key": "V", "action": { "id": "oms.clipboard", "args": {} } },
                     "emoji": { "modifiers": ["SUPER"], "key": "PERIOD", "action": { "id": "oms.emoji", "args": {} } },
                     "notes": { "modifiers": ["SUPER"], "key": "N", "action": { "id": "oms.notes", "args": {} } },
                     "tmux": { "modifiers": ["SUPER"], "key": "T", "action": { "id": "oms.tmux", "args": {} } },
-                    "wallpapers": { "modifiers": ["SUPER"], "key": "COMMA", "action": { "id": "oms.wallpapers", "args": {} } }
+                    "wallpapers": { "modifiers": ["SUPER"], "key": "Y", "action": { "id": "oms.wallpapers", "args": {} } }
                 },
                 "system": {
-                    "config": { "modifiers": ["SUPER", "SHIFT"], "key": "C", "action": { "id": "oms.config", "args": {} } },
-                    "lockscreen": { "modifiers": ["SUPER"], "key": "L", "action": { "id": "system.lock", "args": {} } },
+                    "config": { "modifiers": ["SUPER"], "key": "COMMA", "action": { "id": "oms.config", "args": {} } },
+                    "lockscreen": { "modifiers": ["SUPER", "ALT"], "key": "L", "action": { "id": "system.lock", "args": {} } },
                     "overview": { "modifiers": ["SUPER"], "key": "TAB", "action": { "id": "oms.overview", "args": {} } },
                     "powermenu": { "modifiers": ["SUPER"], "key": "ESCAPE", "action": { "id": "oms.powermenu", "args": {} } },
                     "tools": { "modifiers": ["SUPER"], "key": "S", "action": { "id": "oms.tools", "args": {} } },
@@ -1658,11 +1658,33 @@ Singleton {
 
             property list<var> custom: [
                 {
+                    "name": "Open Terminal",
+                    "keys": [
+                        {
+                            "modifiers": ["SUPER"],
+                            "key": "RETURN"
+                        }
+                    ],
+                    "actions": [
+                        {
+                            "dispatcher": "exec",
+                            "argument": "oms-terminal",
+                            "flags": "",
+                            "layouts": []
+                        }
+                    ],
+                    "enabled": true
+                },
+                {
                     "name": "Close Window",
                     "keys": [
                         {
                             "modifiers": ["SUPER"],
-                            "key": "C"
+                            "key": "Q"
+                        },
+                        {
+                            "modifiers": ["ALT"],
+                            "key": "F4"
                         }
                     ],
                     "actions": [
@@ -1680,7 +1702,7 @@ Singleton {
                     "keys": [
                         {
                             "modifiers": ["SUPER"],
-                            "key": "SPACE"
+                            "key": "W"
                         }
                     ],
                     "actions": [

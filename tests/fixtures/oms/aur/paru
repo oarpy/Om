@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Test double for an AUR helper (paru): records the call.
+[[ -n "${OM_TEST_AUR_LOG:-}" ]] && printf 'paru %s\n' "$*" >>"$OM_TEST_AUR_LOG"
+[[ -n "${OM_TEST_AUR_FAIL:-}" ]] && exit 1
+exit 0

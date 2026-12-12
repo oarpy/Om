@@ -7,8 +7,9 @@
 # read-only and run directly; installation goes through om::exec::run (so it
 # honours dry-run) and uses sudo when not running as root.
 #
-# AUR helpers (yay, paru) are only DETECTED: building AUR packages runs
-# unverified remote code, which OM does not do.
+# AUR helpers (yay, paru) are only DETECTED here. Building AUR packages runs
+# recipes nobody at OM reviewed; OMS does it, as the normal user and only for
+# items the user chose (modules/oms/setup/aur.sh).
 #
 # Public API:
 #   om::pkg::backend                     prints pacman, or nothing
@@ -19,7 +20,8 @@
 #   om::pkg::is_installed <name>         true when installed (or provided)
 #   om::pkg::missing <array_var> <names...>   names not satisfied locally
 #   om::pkg::available <name>            present in the sync databases
-#   om::pkg::install <names...>          sudo pacman -S --needed (interactive)
+#   om::pkg::install <names...>          sudo pacman -S --needed (interactive; with
+#                                        OM_PKG_NOCONFIRM=1 it adds --noconfirm)
 #   om::pkg::aur_helper                  prints yay, paru or nothing
 
 [[ -n "${__OM_LIB_PACKAGES_LOADED:-}" ]] && return 0
@@ -101,7 +103,9 @@ om::pkg::install() {
     fi
 
     om::sys::is_root || cmd=(sudo)
-    cmd+=(pacman -S --needed -- "$@")
+    cmd+=(pacman -S --needed)
+    [[ "${OM_PKG_NOCONFIRM:-0}" == "1" ]] && cmd+=(--noconfirm)
+    cmd+=(-- "$@")
     om::exec::run --passthrough -- "${cmd[@]}"
 }
 

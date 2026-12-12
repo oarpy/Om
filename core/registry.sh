@@ -18,7 +18,7 @@
 #   om::registry::get <id> <field>       id name version description entry dir
 #                                        om_api min_om_version requires_root
 #                                        requires_cmds compatible_envs target_setup
-#                                        status reason
+#                                        target_setup_args status reason
 
 [[ -n "${__OM_CORE_REGISTRY_LOADED:-}" ]] && return 0
 __OM_CORE_REGISTRY_LOADED=1
@@ -154,6 +154,10 @@ om::registry::load_manifest() {
         [[ "$token" =~ ^[A-Za-z0-9._+-]+$ ]] \
             || { om::registry::_invalid "$conf" "invalid command name '${token}'"; return 1; }
     done
+    if [[ -n "${manifest[target_setup_args]:-}" && ! "${manifest[target_setup_args]}" =~ ^[a-z][a-z0-9-]*$ ]]; then
+        om::registry::_invalid "$conf" "target_setup_args must be one word of letters, digits and hyphens"
+        return 1
+    fi
     manifest[target_setup]="${manifest[target_setup]:-false}"
     om::validate::bool "${manifest[target_setup]}" \
         || { om::registry::_invalid "$conf" "target_setup must be true or false"; return 1; }
@@ -174,6 +178,7 @@ om::registry::load_manifest() {
     OM_REGISTRY["${id}:requires_cmds"]="${manifest[requires_cmds]:-}"
     OM_REGISTRY["${id}:compatible_envs"]="${manifest[compatible_envs]:-any}"
     OM_REGISTRY["${id}:target_setup"]="${manifest[target_setup]}"
+    OM_REGISTRY["${id}:target_setup_args"]="${manifest[target_setup_args]:-}"
 
     reason="$(om::registry::_check_compat "$id")"
     if [[ -n "$reason" ]]; then

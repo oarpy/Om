@@ -153,16 +153,20 @@ om::handoff::_cleanup() {
 # om::handoff::_setup <module id> <target> <username> — runs the module
 # inside the new system, as the new user, on the normal terminal.
 om::handoff::_setup() {
-    local module="$1" target="$2" username="$3" rc=0
+    local module="$1" target="$2" username="$3" rc=0 args command
 
     om::handoff::_prepare "$target" "$username" || rc=$?
     if (( rc == 0 )); then
+        # The module may ask for an argument (OMS: its setup wizard). The registry
+        # only keeps one safe word, so it can go into the fixed command line.
+        args="$(om::registry::get "$module" target_setup_args)"
+        command="exec /usr/bin/om run ${module}${args:+ ${args}}"
         om::log::info "handoff: running ${module} in ${target} as ${username}"
         # The command is a fixed string; nothing from the handoff file reaches
         # the shell that runuser starts. --passthrough: the module is
         # interactive, so it gets the terminal. Without it everything it draws
         # goes to the log file and the user is left at an empty screen.
-        om::exec::run --passthrough -- arch-chroot "$target" runuser -l "$username" -c "exec /usr/bin/om run ${module}" || rc=$?
+        om::exec::run --passthrough -- arch-chroot "$target" runuser -l "$username" -c "$command" || rc=$?
     fi
     om::handoff::_cleanup "$target"
     return "$rc"

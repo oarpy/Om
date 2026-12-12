@@ -18,6 +18,8 @@
 #       Inserts it at the end or replaces the previous one; nothing outside
 #       the block is touched. Prints "unchanged", "created" or "updated"; an
 #       existing file is saved as <backup_root><file> before it changes.
+#   om::fs::remove_block <file> <id> <backup_root>
+#       removes that block and nothing else; prints "removed" or "unchanged"
 
 [[ -n "${__OM_LIB_FILESYSTEM_LOADED:-}" ]] && return 0
 __OM_LIB_FILESYSTEM_LOADED=1
@@ -123,4 +125,51 @@ om::fs::managed_block() {
     fi
     om::exec::run --stdin-var updated -- install -D -m "$mode" /dev/stdin "$file" >&2 || return 1
     printf '%s' "$result"
+}
+
+om::fs::remove_block() {
+    local file="$1" id="$2" backup_root="$3"
+    local begin="# BEGIN ${id}" end="# END ${id}"
+    local original="" kept="" line skipping=0 found=0 mode
+
+    if [[ "$file" != /* || "$backup_root" != /* ]]; then
+        om::log::error "fs: the file and the backup root must be absolute paths"
+        return 2
+    fi
+    if [[ ! "$id" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]*$ ]]; then
+        om::log::error "fs: invalid block id '${id}'"
+        return 2
+    fi
+    if [[ ! -f "$file" ]]; then
+        printf 'unchanged'
+        return 0
+    fi
+    original="$(cat -- "$file"; printf x)" || return 1
+    original="${original%x}"
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if (( skipping )); then
+            [[ "$line" == "$end" ]] && skipping=0
+            continue
+        fi
+        if [[ "$line" == "$begin" ]]; then
+            skipping=1
+            found=1
+            continue
+        fi
+        kept+="${line}"$'\n'
+    done < <(printf '%s' "$original")
+    if (( ! found )); then
+        printf 'unchanged'
+        return 0
+    fi
+    # The blank line that separated the block from what came before goes too.
+    while [[ "$kept" == *$'\n\n' ]]; do
+        kept="${kept%$'\n'}"
+    done
+
+    om::exec::run -- install -D -m 0600 "$file" "${backup_root}${file}" >&2 || return 1
+    mode="$(stat -c %a -- "$file")" || return 1
+    om::exec::run --stdin-var kept -- install -D -m "$mode" /dev/stdin "$file" >&2 || return 1
+    printf 'removed'
 }

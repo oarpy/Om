@@ -276,8 +276,8 @@ fake_engram() {
 
 @test "oms: the AI menu lists agents and lets the user exclude one" {
     have claude
-    # 4 AI -> 1 AI agents -> 1 Claude Code (exclude) -> 3 Back -> 6 Back -> 5 Exit
-    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'4\n1\n1\n3\n6\n5\n'
+    # 5 AI -> 1 AI agents -> 1 Claude Code (exclude) -> 3 Back -> 6 Back -> 6 Exit
+    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'5\n1\n1\n3\n6\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== AI =="* ]]
     [[ "$output" == *"1) Claude Code  [active]"* ]]
@@ -290,8 +290,8 @@ fake_engram() {
 @test "oms: Engram is connected only after confirmation" {
     have claude
     fake_engram
-    # 4 AI -> 2 Engram -> 2 Connect to Claude Code -> n ; again -> y -> 3 Back -> 6 Back -> 5 Exit
-    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'4\n2\n2\nn\n2\ny\n3\n6\n5\n'
+    # 5 AI -> 2 Engram -> 2 Connect to Claude Code -> n ; again -> y -> 3 Back -> 6 Back -> 6 Exit
+    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'5\n2\n2\nn\n2\ny\n3\n6\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) Engram  [installed]"* ]]
     [[ "$output" == *"2) Connect to Claude Code  [not connected]"* ]]
@@ -303,7 +303,7 @@ fake_engram() {
 
 @test "oms: connecting is disabled until Engram is installed" {
     have claude
-    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'4\n2\n2\n3\n6\n5\n'
+    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'5\n2\n2\n3\n6\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"1) Engram  [not installed]"* ]]
     [[ "$output" == *"2) Connect to Claude Code  [not connected] [unavailable: install Engram first]"* ]]
@@ -311,8 +311,8 @@ fake_engram() {
 
 @test "oms: skills, agents and orchestrators can be browsed and applied" {
     have claude
-    # 4 AI -> 5 Orchestrators -> 1 OM doctor -> 1 Apply -> y -> 3 Back -> 2 Back -> 6 Back -> 5 Exit
-    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'4\n5\n1\n1\ny\n3\n2\n6\n5\n'
+    # 5 AI -> 5 Orchestrators -> 1 OM doctor -> 1 Apply -> y -> 3 Back -> 2 Back -> 6 Back -> 6 Exit
+    run "${OM_TEST_ROOT}/modules/oms/main.sh" <<<$'5\n5\n1\n1\ny\n3\n2\n6\n6\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"== ORCHESTRATORS =="* ]]
     [[ "$output" == *"Includes: OM status, OM explorer"* ]]

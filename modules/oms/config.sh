@@ -35,7 +35,7 @@ oms::config::backups_dir() {
 
 # Directories scanned for components, in priority order.
 oms::config::component_paths() {
-    local base="${OMS_DIR}/environments:${OMS_DIR}/packages:${OMS_DIR}/appearance"
+    local base="${OMS_DIR}/environments:${OMS_DIR}/packages:${OMS_DIR}/appearance:${OMS_DIR}/apps"
     # The AI subsystem: Engram (ai/engram) and the asset catalogs.
     base+=":${OMS_DIR}/ai:${OMS_DIR}/ai/skills:${OMS_DIR}/ai/agents:${OMS_DIR}/ai/orchestrators"
     printf '%s' "${OMS_COMPONENT_PATHS:-$base}"

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# oms-terminal — opens the terminal chosen in OMS's setup wizard.
+# Requires: Bash >= 4.4; one of the terminals below.
+#
+# The choice is `terminal=<id>` in ~/.config/om/oms.conf. Only the ids the
+# catalog offers are accepted, so nothing from the file is ever run as a
+# command name; without a valid choice the first terminal that is installed is
+# used. Arguments are passed on to the terminal.
+#
+# Test hook: XDG_CONFIG_HOME, as everywhere.
+
+set -u
+
+readonly KNOWN_TERMINALS=(kitty alacritty ghostty foot)
+
+conf="${XDG_CONFIG_HOME:-${HOME}/.config}/om/oms.conf"
+chosen=""
+if [[ -r "$conf" ]]; then
+    chosen="$(sed -n 's/^terminal=//p' "$conf" | head -n 1)"
+fi
+
+terminal=""
+for candidate in "${KNOWN_TERMINALS[@]}"; do
+    if [[ "$chosen" == "$candidate" ]] && command -v "$candidate" >/dev/null 2>&1; then
+        terminal="$candidate"
+        break
+    fi
+done
+if [[ -z "$terminal" ]]; then
+    for candidate in "${KNOWN_TERMINALS[@]}"; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            terminal="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$terminal" ]]; then
+    printf 'oms-terminal: no terminal found (looked for: %s)\n' "${KNOWN_TERMINALS[*]}" >&2
+    exit 1
+fi
+exec "$terminal" "$@"

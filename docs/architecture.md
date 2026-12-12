@@ -24,10 +24,10 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/kvfile.sh      safe key=value parser (never sources files)
  ├── core/lib/system.sh      read-only host detection (os-release, root, live ISO, UEFI, CPU, route)
  ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
- ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
+ ├── core/lib/packages.sh    package manager abstraction (pacman; the AUR helper is detected)
  ├── core/lib/filesystem.sh  idempotent file deployment with backups
  ├── core/lib/fetch.sh       verified downloads (SHA-256, Ed25519 signatures) and pinned git checkouts
- └── core/tui/{colors,components,navigation,forms,dialogs,select,progress}.sh
+ └── core/tui/{colors,components,navigation,forms,dialogs,select,choice,progress}.sh
 
 modules/omi  ──┐
 modules/oms  ──┴── depend only on the shared layer, never on each other
@@ -99,6 +99,7 @@ requires_root=false       # optional, default false
 requires_cmds=            # optional, comma/space separated commands
 compatible_envs=any       # optional: any | archiso | <os-release ID or ID_LIKE>, comma separated
 target_setup=false        # optional, default false: can set up a freshly installed system (see Handoff)
+target_setup_args=        # optional: one word OM appends to `om run <id>` when it does that (OMS: setup)
 ```
 
 Registry outcomes:

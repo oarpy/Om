@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
 # Test double for sudo: records the call and runs the command unprivileged.
 [[ -n "${OM_TEST_PACMAN_LOG:-}" ]] && printf 'sudo %s\n' "$*" >>"$OM_TEST_PACMAN_LOG"
+# sudo -v / -n true / -k only touch the password timestamp.
+case "${1:-}" in
+    -v | -k) exit 0 ;;
+    -n) shift ;;
+esac
 exec "$@"

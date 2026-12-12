@@ -247,6 +247,32 @@ fake_system() {
     [ "$output" = "440" ]
 }
 
+@test "handoff: the module's own argument is added to the command run in the new system" {
+    use_modules installer target-setup
+    printf 'target_setup_args=setup\n' >>"${BATS_TEST_TMPDIR}/modules/target-setup/module.conf"
+    om::registry::discover
+    [ "$(om::registry::get target-setup target_setup_args)" = "setup" ]
+    om::exec::set_dry_run true
+
+    run om::dispatcher::run installer <<<$'y\nn\n'
+    in_order "arch-chroot ${FIXTURE_TARGET} runuser -l alice -c exec\\ /usr/bin/om\\ run\\ target-setup\\ setup"
+}
+
+@test "registry: target_setup_args must be one safe word" {
+    local dir="${BATS_TEST_TMPDIR}/modules" bad
+    for bad in 'two words' 'x;reboot' 'UPPER' '-x'; do
+        rm -rf "$dir"
+        mkdir -p "${dir}/odd"
+        printf '%s\n' id=odd name=Odd version=1.0.0 description=x entry=main.sh om_api=1 "target_setup_args=${bad}" >"${dir}/odd/module.conf"
+        printf '#!/usr/bin/env bash\n' >"${dir}/odd/main.sh"
+        export OM_MODULE_PATHS="$dir"
+        om::config::load
+        om::registry::discover
+        run ! om::registry::has odd
+        [[ "${OM_REGISTRY_INVALID[*]}" == *"target_setup_args must be one word"* ]] || { printf 'accepted: %s\n' "$bad" >&2; return 1; }
+    done
+}
+
 @test "handoff: a failed installation is only released, never set up" {
     use_modules installer target-setup
     om::exec::set_dry_run true

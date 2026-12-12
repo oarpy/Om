@@ -21,6 +21,10 @@
 #   detect_package        (environments) package that means "installed"
 #   session_command       (environments) the command that starts the session
 #                         from a TTY; OMS starts it at login (components/session.sh)
+#   category              the wizard page the component is listed on (setup/categories.conf)
+#   needs_any             ids of which at least one must be installed or selected
+#   conflicts             ids that cannot be selected together with this one
+#   login_manager         systemd unit of a login manager (enabled as THE login manager)
 #   compositors           (the Oms shell) environment ids it can be connected
 #                         to, comma list (components/session.sh)
 #   requires              other components applied together with this one
@@ -102,13 +106,25 @@ oms::registry::_load_one() {
         oms::registry::_error "$conf" "invalid session_command"
         return 1
     fi
+    for field in category login_manager; do
+        if [[ -n "${entry[$field]:-}" && ! "${entry[$field]}" =~ ^[a-z][a-z0-9.@-]*$ ]]; then
+            oms::registry::_error "$conf" "invalid ${field}"
+            return 1
+        fi
+    done
+    for field in needs_any conflicts; do
+        if [[ -n "${entry[$field]:-}" && ! "${entry[$field]}" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]]; then
+            oms::registry::_error "$conf" "invalid ${field}"
+            return 1
+        fi
+    done
     if [[ -n "${entry[compositors]:-}" && ! "${entry[compositors]}" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]]; then
         oms::registry::_error "$conf" "invalid compositors"
         return 1
     fi
 
     for field in id name description type order available unavailable_reason session detect_package requires \
-        session_command compositors; do
+        session_command compositors category needs_any conflicts login_manager; do
         OMS_COMPONENTS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMS_COMPONENTS["${id}:dir"]="$dir"
@@ -141,6 +157,40 @@ oms::registry::_check_requirements() {
             done
         done
     done
+}
+
+# oms::registry::register_virtual <id> <name> <requires...>
+#   A component that exists only in memory and requires other components, so a
+#   whole selection can be inspected and applied as one (setup/engine.sh). It
+#   is available only when everything it requires is. Registering it again
+#   replaces its requirements.
+oms::registry::register_virtual() {
+    local id="$1" name="$2" required
+    shift 2
+    local available="true" reason=""
+
+    for required in "$@"; do
+        if ! oms::registry::has "$required"; then
+            available="false"
+            reason="requires unknown component '${required}'"
+        elif [[ "$(oms::registry::get "$required" available)" != "true" ]]; then
+            available="false"
+            reason="requires ${required}, which is not available"
+        fi
+    done
+    if ! oms::registry::has "$id"; then
+        OMS_COMPONENT_IDS+=("$id")
+    fi
+    OMS_COMPONENTS["${id}:id"]="$id"
+    OMS_COMPONENTS["${id}:name"]="$name"
+    OMS_COMPONENTS["${id}:description"]="A selection of components"
+    OMS_COMPONENTS["${id}:type"]="component"
+    OMS_COMPONENTS["${id}:order"]="9999"
+    OMS_COMPONENTS["${id}:available"]="$available"
+    OMS_COMPONENTS["${id}:unavailable_reason"]="$reason"
+    OMS_COMPONENTS["${id}:requires"]="$*"
+    OMS_COMPONENTS["${id}:category"]=""
+    OMS_COMPONENTS["${id}:dir"]="${OMS_DIR}/setup/selection"
 }
 
 oms::registry::load() {

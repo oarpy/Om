@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Oms
+Description=The login screen of the OM desktop shell
+Author=OM
+License=See the OM repository
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=oms
+Theme-API=2.0
+QTVersion=6
