@@ -16,8 +16,8 @@ Linux-based systems. It coordinates two independent modules:
 >   simulation. Real installations are experimental (not yet validated in a
 >   VM) and require `--experimental-install`; see [docs/omi.md](docs/omi.md).
 >   `/home` can go on a second disk, and when OMI is launched from OM, OM
->   offers to set up OMS inside the new system before the first boot.
-> - **OMS** has its foundation (detection, settings, components, package
+>   offers OMS's setup wizard inside the new system before the first boot.
+> - **OMS** has a setup wizard (choose programs by category, install them all at once; AUR accepted), its foundation (detection, settings, components, package
 >   management, configuration deployment), installs Umbriel, Niri or
 >   Hyprland with the programs their default configuration expects, and
 >   ships OM's own desktop shell, **Oms** (AGPL-3.0, in

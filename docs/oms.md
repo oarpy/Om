@@ -5,13 +5,137 @@ pacman-based system. It is an independent module: it needs only OM's shared
 layer (`core/lib` + `core/tui`), never OMI, and it does not assume the system
 was installed with OMI.
 
-> **Status: phase 4.3 (environments and the Oms shell).** Umbriel, Niri
+> **Status: phase 4.3 (environments and the Oms shell), with a setup wizard.** Umbriel, Niri
 > and Hyprland can be installed with the programs their default
 > configuration expects, and OM has its own desktop shell, **Oms**, built
 > from the sources in this repository. **Nothing here has been installed on a real system
 > yet**: the flows are covered by tests with doubles and by dry runs. After
 > applying an environment or the Oms shell, OMS connects them and starts the
 > session at login by itself; see [After applying](#after-applying).
+
+## Setup wizard
+
+`om run oms` opens with **Install**: a Calamares-style TUI where you choose
+what the system should have and install it all at once, instead of applying
+components one by one. The old flow stays, as the other entries of the menu
+(status, environments, components, AI).
+
+```bash
+om run oms                         # menu -> Install
+om run oms setup                   # the wizard directly
+om run oms setup --list            # categories and items
+om run oms setup --desktop hyprland --terminal kitty --browser firefox,zen-browser --yes
+om run oms setup --dry-run --desktop niri --yes     # show the commands only
+```
+
+**Pages:** Welcome -> Desktop -> Shell -> Login manager -> Terminal -> Browser
+-> File manager -> Fonts -> AI agents -> Tools -> Summary -> Install -> Finish.
+Check boxes (`[x]`) choose several, radio buttons (`(o)`) one; Space chooses,
+Enter or Right goes on, Esc or Left goes back. Items that are already installed
+are chosen and locked (uninstalling is not part of the wizard).
+
+**The summary is the only question.** It lists your choices, how many packages
+come from the repositories, **every AUR package by name**, the services that
+will be enabled and the files that will be replaced, and says the installation
+runs with `--noconfirm`.
+
+**Installation** is one transaction: one `pacman` call for the repositories,
+one call to the AUR helper, then downloads and builds, files, system files,
+services and connections. The `sudo` password is asked once, up front, and kept
+alive until the end. It stops at the first failing stage, names it and shows
+the log; run it again and it only does what is missing.
+
+**Command line.** One flag per category (`--desktop`, `--shell`, `--login`,
+`--terminal`, `--browser`, `--files`, `--fonts`, `--ai`, `--tools`) with an id
+list or `none`; `--yes` skips the confirmation; `--selection FILE` and
+`--export-selection FILE` load and save a selection; `--list` shows what exists.
+With flags only what you name is chosen (no defaults), plus what is installed.
+Exit codes: 0 done, 1 an installation stage failed, 2 usage (unknown item,
+conflict, a rule not met), 130 input ended.
+
+### The catalog
+
+Data only: a category is `setup/categories/<id>.conf` (`title`, `description`,
+`order`, `mode=single|multi`, `default=`) and an item is a component with
+`category=<id>`. The apps live in `apps/<id>/`. An item can have:
+
+| File or field | Meaning |
+|---|---|
+| `packages/required.list` | packages from the repositories |
+| `packages/aur.list` | AUR packages (see below) |
+| `services.list` | systemd units to **enable** (not start) |
+| `login_manager=<unit>` | this item is THE login manager; the one enabled now is disabled first, not removed |
+| `system/<path>` | files installed at `/<path>` with `sudo install` (backed up when replaced; mode 0755 only under `usr/local/bin`) |
+| `conflicts=a,b` | cannot be chosen together with these |
+| `needs_any=a,b` | at least one must be installed or chosen (the Oms shell needs Hyprland or Niri; the AI skills need Claude Code or OpenCode) |
+| `requires=` | other components installed together (existing) |
+
+`scripts/check-packages.sh --online` checks every package name against
+archlinux.org and, for `aur.list`, against the AUR.
+
+### AUR packages
+
+AUR packages are built from recipes (PKGBUILDs) that nobody at OM reviewed, and
+the wizard installs them with `--noconfirm`: **that is a decision you take when
+you choose them**, not something OMS does by itself. What OMS does about it:
+
+- they are marked `[AUR]` on the pages, never preselected, and named one by one
+  on the summary
+- they are built **as your normal user, never as root**: as root, a selection
+  with AUR items is refused before anything is installed
+- the helper is `paru` or `yay`, whichever is installed; when there is none,
+  `paru-bin` is built from the AUR first (the summary says so)
+- everything is logged
+
+### Login manager
+
+SDDM is the default of the Login manager page, with the **Oms theme**
+(`apps/sddm/system/usr/share/sddm/themes/oms`): one of the shell's four
+wallpapers (`oms-mono` by default) under an ink veil, the brand palette of
+`shared/assets/brand` (lima, ink, bone and the brand gradient as the only accent),
+the Om symbol, a clock, the user, password and session selectors and the power
+buttons. To change the wallpaper, edit `background=` in
+`/usr/share/sddm/themes/oms/theme.conf`.
+
+- "none" (empty) means *leave the login as it is*; it never removes one.
+- When a login manager is in charge (chosen, or already enabled), the session is
+  **not** started from tty1, and the block that an earlier run wrote in
+  `~/.bash_profile` is removed.
+- Only SDDM is shipped. greetd and ly are not, because their service setup is not
+  verified.
+- **The theme has not been run in a real SDDM**; it is checked for syntax with
+  `qmllint` and by tests that its files and colors are consistent.
+
+### Keybindings
+
+The Oms shell's defaults follow Dank Material Shell's where its documentation
+states them (https://duxlabs.dev/docs/dms/compositors); nothing else was invented.
+Applies to configurations created from now on (`~/.config/oms/binds.json` is not
+migrated).
+
+| Key | Action | Before |
+|---|---|---|
+| `Super+Enter` | open the terminal (`oms-terminal`) | none |
+| `Super+Q`, `Alt+F4` | close the window | `Super+C` |
+| `Super+Space` | launcher | `Super` alone |
+| `Super+V` | clipboard | same |
+| `Super+Alt+L` | lock the screen | `Super+L` |
+| `Super+Comma` | settings | wallpapers |
+| `Super+Y` | wallpapers | none |
+| `Super+Tab` | overview | same |
+| `Super+W` | toggle floating | `Super+Space` (taken by the launcher) |
+
+Not mapped, because the Oms shell has no such action: DMS's media dashboard,
+process list and notifications toggle. `oms-terminal` runs the terminal chosen in
+the wizard (`terminal=` in `~/.config/om/oms.conf`) and only ever runs terminals
+of the catalog. A test asserts that no key combination is bound twice.
+
+### Inside OMI's installation
+
+When OMI is launched by OM, OM offers the wizard at the end of the installation:
+it runs interactively inside the new system, as the new user, with a temporary
+passwordless `sudo` rule that is removed afterwards (see
+[architecture.md](architecture.md#handoff)).
 
 ## Usage
 
@@ -40,12 +164,13 @@ Detection is read-only.
 | Item | Source |
 |---|---|
 | Distribution | `/etc/os-release` |
-| Package manager | `pacman`; an AUR helper (`paru`, `yay`) is reported but never used |
+| Package manager | `pacman`; an AUR helper (`paru`, `yay`) is reported and used only for AUR items you choose in the setup wizard |
 | Session | `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` |
 | Running environment | the session name, matched against each environment's `session` names |
 | Installed environments | each environment's `detect_package` |
 
-OMS does not build AUR packages: that would run unverified remote code.
+AUR packages are built only for items you choose in the [setup wizard](#setup-wizard),
+see [AUR](#aur-packages).
 
 ## Components
 
@@ -264,8 +389,8 @@ the command to run by hand.
    line points to a file the shell writes only after it first runs, so OMS
    also leaves a **starter file** in `~/.local/share/oms/` (`hyprland.conf`,
    `hyprland.lua` or `niri.kdl`, from `appearance/oms-shell/starter/`) that
-   starts `oms` and gives a terminal (`SUPER+Q` in Hyprland, `Mod+T` and
-   `Mod+Shift+E` in Niri). It is created only when absent and the shell
+   starts `oms` and gives a terminal (`Super+Enter` through `oms-terminal`), closes
+   windows (`Super+Q`) and, in Niri, a way out (`Mod+Shift+E`). It is created only when absent and the shell
    replaces it.
 2. **It starts the session at login.** A block between `# BEGIN OMS session`
    and `# END OMS session` in `~/.bash_profile` runs the environment's

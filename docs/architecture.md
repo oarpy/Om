@@ -24,7 +24,7 @@ Shared layer (core/lib/shared.sh), used by Core and by every module:
  ├── core/lib/kvfile.sh      safe key=value parser (never sources files)
  ├── core/lib/system.sh      read-only host detection (os-release, root, live ISO, UEFI, CPU, route)
  ├── core/lib/exec.sh        gateway for system-changing commands (dry-run, masking)
- ├── core/lib/packages.sh    package manager abstraction (pacman; AUR only detected)
+ ├── core/lib/packages.sh    package manager abstraction (pacman; the AUR helper is detected)
  ├── core/lib/filesystem.sh  idempotent file deployment with backups
  ├── core/lib/fetch.sh       verified downloads (SHA-256, Ed25519 signatures) and pinned git checkouts
  └── core/tui/{colors,components,navigation,forms,dialogs,select,choice,progress}.sh

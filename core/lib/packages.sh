@@ -7,8 +7,9 @@
 # read-only and run directly; installation goes through om::exec::run (so it
 # honours dry-run) and uses sudo when not running as root.
 #
-# AUR helpers (yay, paru) are only DETECTED: building AUR packages runs
-# unverified remote code, which OM does not do.
+# AUR helpers (yay, paru) are only DETECTED here. Building AUR packages runs
+# recipes nobody at OM reviewed; OMS does it, as the normal user and only for
+# items the user chose (modules/oms/setup/aur.sh).
 #
 # Public API:
 #   om::pkg::backend                     prints pacman, or nothing

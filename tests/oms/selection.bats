@@ -4,7 +4,7 @@
 
 # Each @test runs in its own subshell, so exported test variables are local to
 # it on purpose; some globals are read by the code under test.
-# shellcheck disable=SC2030,SC2031,SC2034
+# shellcheck disable=SC2030,SC2031,SC2034,SC2119
 
 load ../test_helper
 
@@ -189,5 +189,16 @@ chosen() {
     [[ "${errors[*]}" == *"'ghost' is not an item"* ]]
 
     run oms::selection::save relative.conf
+    [ "$status" -eq 1 ]
+}
+
+@test "detect: a component with nothing to install is not 'installed'" {
+    local dir="${BATS_TEST_TMPDIR}/empty"
+    mkdir -p "${dir}/hollow"
+    printf '%s\n' id=hollow name=Hollow description=x type=component order=1 available=true category=browser >"${dir}/hollow/component.conf"
+    export OMS_COMPONENT_PATHS="$dir"
+    oms::registry::load
+    oms::selection::detect
+    run oms::selection::installed hollow
     [ "$status" -eq 1 ]
 }

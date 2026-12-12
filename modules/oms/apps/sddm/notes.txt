@@ -1,0 +1,2 @@
+SDDM starts at the next boot, with the Oms theme. To change its wallpaper, edit "background" in /usr/share/sddm/themes/oms/theme.conf (oms-mono.png, oms-red.png, oms-retro-dark.png or oms-retro-light.png, all in that theme's assets folder).
+The login manager you had before is disabled, not removed.

@@ -38,7 +38,11 @@ oms::selection::detect() {
     for id in "${OMS_COMPONENT_IDS[@]}"; do
         [[ -n "$(oms::registry::get "$id" category)" ]] || continue
         [[ "$(oms::registry::get "$id" available)" == "true" ]] || continue
-        if oms::component::inspect "$id" && [[ "$OMS_INSPECT_STATE" == "applied" ]]; then
+        # A component with nothing to install (an AI asset when no agent is
+        # installed yet) is "applied" without being anywhere: it is not installed.
+        if oms::component::inspect "$id" && [[ "$OMS_INSPECT_STATE" == "applied" ]] \
+            && (( ${#OMS_INSPECT_REQUIRED[@]} + ${#OMS_INSPECT_AUR[@]} + ${#OMS_INSPECT_FILES[@]} \
+                + ${#OMS_INSPECT_SYSTEM[@]} + ${#OMS_SRC_KEYS[@]} > 0 )); then
             OMS_SELECTION_INSTALLED["$id"]=1
         fi
     done

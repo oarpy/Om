@@ -14,7 +14,10 @@
 # Sources: modules/omi/distros/*/packages/*.list, the values of
 # modules/omi/distros/*/packages/extras.conf,
 # modules/omi/environments/*/packages.list and
-# modules/oms/*/*/packages/*.list (environments, package sets, appearance).
+# modules/oms/*/*/packages/*.list (environments, package sets, appearance, the
+# setup catalog in apps/). The packages/aur.list files are AUR packages: they
+# are not looked up in the official repositories; with --online each one is
+# checked against the AUR (aur.archlinux.org/rpc), otherwise it is UNCHECKED.
 
 set -Euo pipefail
 
@@ -36,8 +39,9 @@ if ! command -v pacman >/dev/null 2>&1; then
     exit 2
 fi
 
-declare -A seen=() official_required=()
+declare -A seen=() official_required=() aur_seen=()
 packages=()
+aur_packages=()
 
 # add <name> <official:0|1>
 add() {
@@ -71,10 +75,19 @@ for list in "${omi}"/distros/*/packages/*.list "${omi}"/environments/*/packages.
     "${root}"/modules/oms/*/*/packages/*.list; do
     [[ -f "$list" ]] || continue
     official="$(official_for "$list")"
+    list_name="$(basename -- "$list")"
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%%#*}"
         line="${line//[[:space:]]/}"
-        add "$line" "$official"
+        [[ -n "$line" ]] || continue
+        if [[ "$list_name" == "aur.list" ]]; then
+            if [[ -z "${aur_seen[$line]:-}" ]]; then
+                aur_seen["$line"]=1
+                aur_packages+=("$line")
+            fi
+        else
+            add "$line" "$official"
+        fi
     done <"$list"
 done
 
@@ -95,6 +108,13 @@ online_repo() {
     curl -fsS --max-time 15 --get --data-urlencode "name=$1" \
         'https://archlinux.org/packages/search/json/' 2>/dev/null \
         | jq -r '[.results[] | select(.repo == "core" or .repo == "extra" or .repo == "multilib")][0].repo // empty' 2>/dev/null
+}
+
+# 0 when the AUR has a package with that name.
+aur_has() {
+    curl -fsS --max-time 20 --get --data-urlencode 'arg[]='"$1" \
+        'https://aur.archlinux.org/rpc/v5/info' 2>/dev/null \
+        | jq -e '.resultcount > 0' >/dev/null 2>&1
 }
 
 if (( online )) && ! { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; }; then
@@ -130,5 +150,16 @@ for name in "${packages[@]}"; do
     fi
 done
 
-printf '%d packages checked\n' "${#packages[@]}"
+for name in "${aur_packages[@]}"; do
+    if (( ! online )); then
+        printf 'UNCHECKED %-23s AUR (use --online)\n' "$name"
+    elif aur_has "$name"; then
+        printf 'ok       %-24s AUR\n' "$name"
+    else
+        printf 'MISSING  %-24s not in the AUR\n' "$name"
+        failed=1
+    fi
+done
+
+printf '%d packages checked, %d from the AUR\n' "${#packages[@]}" "${#aur_packages[@]}"
 exit "$failed"
