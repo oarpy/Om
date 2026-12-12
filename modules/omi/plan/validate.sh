@@ -40,6 +40,18 @@ omi::validate::passphrase() {
     omi::validate::password "${1:-}" && (( ${#1} >= 8 ))
 }
 
+# A partition size in whole GiB: digits only, no leading zero. Range checks
+# against the disk are made by omi::plan::validate.
+omi::validate::size_gib() {
+    [[ "${1:-}" =~ ^[1-9][0-9]{0,5}$ ]]
+}
+
+# omi::validate::size_in_range <value> — used by the wizard, which sets
+# OMI_SIZE_MIN and OMI_SIZE_MAX (GiB) for the partition it is asking about.
+omi::validate::size_in_range() {
+    omi::validate::size_gib "${1:-}" && (( $1 >= OMI_SIZE_MIN && $1 <= OMI_SIZE_MAX ))
+}
+
 # Stable disk link as stored in the plan.
 omi::validate::disk_id() {
     [[ "${1:-}" =~ ^/dev/disk/by-(id|path)/[A-Za-z0-9._:+@-]+$ ]]
@@ -129,5 +141,75 @@ omi::plan::validate() {
         fi
     fi
 
+    omi::plan::_validate_home_disk __pv_errors
+    omi::plan::_validate_sizes __pv_errors
+
     (( ${#__pv_errors[@]} == 0 ))
+}
+
+# omi::plan::_validate_home_disk <errors_array_var> — appends the problems of
+# the optional second disk (/home). An empty home_disk means "same disk".
+omi::plan::_validate_home_disk() {
+    local -n __vh_errors="$1"
+    local home disk dev reason
+
+    home="$(omi::plan::get home_disk)"
+    [[ -n "$home" ]] || return 0
+    disk="$(omi::plan::get disk)"
+
+    if ! omi::validate::disk_id "$home"; then
+        __vh_errors+=("home_disk: '${home}' is not a /dev/disk/by-id or by-path link")
+        return 0
+    fi
+    if [[ "$home" == "$disk" ]]; then
+        __vh_errors+=("home_disk: it is the same disk as the system disk; leave it empty to keep /home there")
+        return 0
+    fi
+
+    (( ${#OMI_DISK_PATHS[@]} > 0 )) || omi::disks::probe || true
+    if ! dev="$(omi::disks::find_by_id "$home")"; then
+        __vh_errors+=("home_disk: ${home} is not present on this system")
+        return 0
+    fi
+    if ! reason="$(omi::disks::usable "$dev" "$(omi::validate::disk_mode)")"; then
+        __vh_errors+=("home_disk: ${home} cannot be used: ${reason}")
+    fi
+}
+
+# omi::plan::_validate_sizes <errors_array_var> — root_size and home_size must
+# be whole GiB that fit on their disks. Disks that are missing are reported by
+# the disk checks, so they are not repeated here.
+omi::plan::_validate_sizes() {
+    local -n __vs_errors="$1"
+    local size dev max
+
+    size="$(omi::plan::get root_size)"
+    if [[ -n "$size" ]]; then
+        if ! omi::validate::size_gib "$size"; then
+            __vs_errors+=("root_size: '${size}' is not a whole number of GiB")
+        elif dev="$(omi::disks::find_by_id "$(omi::plan::get disk)")"; then
+            max="$(omi::layout::max_root_gib "$dev")"
+            if (( size < OMI_MIN_ROOT_GIB )); then
+                __vs_errors+=("root_size: ${size} GiB is too small (at least ${OMI_MIN_ROOT_GIB} GiB)")
+            elif (( size > max )); then
+                __vs_errors+=("root_size: ${size} GiB does not fit on the system disk (at most ${max} GiB)")
+            fi
+        fi
+    fi
+
+    size="$(omi::plan::get home_size)"
+    if [[ -n "$size" ]]; then
+        if [[ -z "$(omi::plan::get home_disk)" ]]; then
+            __vs_errors+=("home_size: there is no separate home disk to size")
+        elif ! omi::validate::size_gib "$size"; then
+            __vs_errors+=("home_size: '${size}' is not a whole number of GiB")
+        elif dev="$(omi::disks::find_by_id "$(omi::plan::get home_disk)")"; then
+            max="$(omi::layout::max_home_gib "$dev")"
+            if (( size < OMI_MIN_HOME_GIB )); then
+                __vs_errors+=("home_size: ${size} GiB is too small (at least ${OMI_MIN_HOME_GIB} GiB)")
+            elif (( size > max )); then
+                __vs_errors+=("home_size: ${size} GiB does not fit on the home disk (at most ${max} GiB)")
+            fi
+        fi
+    fi
 }

@@ -48,7 +48,7 @@ omi::install::show_result() {
     if (( rc != 0 )); then
         om::ui::error "Installation failed" \
             "The installation stopped at: ${OMI_INSTALL_TITLES[$OMI_INSTALL_FAILED_STEP]:-$OMI_INSTALL_FAILED_STEP}." \
-            "The disk may have been partially written. Mounts and encrypted volumes were closed." \
+            "The disk(s) may have been partially written. Mounts and encrypted volumes were closed." \
             "" "Full transcript: ${OMI_TRANSCRIPT:-not available}"
         return 1
     fi
@@ -60,8 +60,21 @@ omi::install::show_result() {
         return 1
     fi
 
+    if (( OMI_HANDOFF_WRITTEN )); then
+        # OM Core continues with the mounted system and asks about the restart.
+        om::ui::message "Installation complete" \
+            "$(omi::catalog::distro "$(omi::plan::get distro)" name) was installed on $(omi::plan::get disk)." \
+            "" "The new system is still mounted. OM continues from here." \
+            "Transcript: ${OMI_TRANSCRIPT} (also copied to /var/log/omi/install.log)"
+        return 0
+    fi
+
+    local -a where=("$(omi::catalog::distro "$(omi::plan::get distro)" name) was installed on $(omi::plan::get disk).")
+    if [[ -n "$(omi::plan::get home_disk)" ]]; then
+        where+=("/home is on $(omi::plan::get home_disk).")
+    fi
     om::ui::message "Installation complete" \
-        "$(omi::catalog::distro "$(omi::plan::get distro)" name) was installed on $(omi::plan::get disk)." \
+        "${where[@]}" \
         "" "Remove the installation medium before restarting." \
         "Transcript: ${OMI_TRANSCRIPT} (also copied to /var/log/omi/install.log)"
     if om::ui::confirm "Restart" "Restart the computer now?"; then

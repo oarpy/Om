@@ -1,4 +1,5 @@
-Start it from your display manager (Hyprland) or from a TTY with: start-hyprland
-SUPER+Q opens the terminal, SUPER+R opens hyprlauncher, SUPER+M exits.
-Hyprland starts no bar by default. For the OM desktop shell, apply the Oms shell component and run: oms install hyprland
-OMS does not write Hyprland's configuration yet.
+It starts by itself when you log in on tty1 (a block in ~/.bash_profile). From any other TTY, or without that block, start it with: start-hyprland
+To turn the automatic start off, set session_autostart=false in ~/.config/om/oms.conf and delete the "OMS session" block from ~/.bash_profile.
+Without the Oms shell, Hyprland starts no bar. SUPER+Q opens the terminal, SUPER+R opens hyprlauncher, SUPER+M exits.
+Apply the Oms shell component for the OM desktop shell: it is connected to Hyprland automatically.
+OMS writes no other Hyprland configuration.

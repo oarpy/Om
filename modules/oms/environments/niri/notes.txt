@@ -1,4 +1,5 @@
-Start it from your display manager (Niri) or from a TTY with: niri-session
+It starts by itself when you log in on tty1 (a block in ~/.bash_profile). From any other TTY, or without that block, start it with: niri-session
+To turn the automatic start off, set session_autostart=false in ~/.config/om/oms.conf and delete the "OMS session" block from ~/.bash_profile.
 Mod+T opens alacritty, Mod+D opens fuzzel, Super+Alt+L locks the screen.
-For the OM desktop shell, apply the Oms shell component and run: oms install niri
-OMS does not write niri's configuration yet.
+Apply the Oms shell component for the OM desktop shell: it is connected to Niri automatically.
+OMS writes no other Niri configuration.

@@ -19,6 +19,10 @@
 #   available             true | false, with unavailable_reason when false
 #   session               (environments) XDG_CURRENT_DESKTOP names, comma list
 #   detect_package        (environments) package that means "installed"
+#   session_command       (environments) the command that starts the session
+#                         from a TTY; OMS starts it at login (components/session.sh)
+#   compositors           (the Oms shell) environment ids it can be connected
+#                         to, comma list (components/session.sh)
 #   requires              other components applied together with this one
 #                         (comma list); a component whose requirements are
 #                         missing or unavailable becomes unavailable itself
@@ -94,7 +98,17 @@ oms::registry::_load_one() {
         return 1
     fi
 
-    for field in id name description type order available unavailable_reason session detect_package requires; do
+    if [[ -n "${entry[session_command]:-}" && ! "${entry[session_command]}" =~ ^[a-z][a-z0-9-]{0,63}$ ]]; then
+        oms::registry::_error "$conf" "invalid session_command"
+        return 1
+    fi
+    if [[ -n "${entry[compositors]:-}" && ! "${entry[compositors]}" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]]; then
+        oms::registry::_error "$conf" "invalid compositors"
+        return 1
+    fi
+
+    for field in id name description type order available unavailable_reason session detect_package requires \
+        session_command compositors; do
         OMS_COMPONENTS["${id}:${field}"]="${entry[$field]:-}"
     done
     OMS_COMPONENTS["${id}:dir"]="$dir"

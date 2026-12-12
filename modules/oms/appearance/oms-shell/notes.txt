@@ -1,5 +1,5 @@
-Connect it to your compositor once: oms install hyprland   (or: oms install niri). This adds one line to your compositor configuration. The Oms shell does not support Umbriel.
-Then log in again, or start it now with: oms
+It is connected to Hyprland and Niri automatically (one line added to the compositor configuration, plus a starter file the shell replaces). The Oms shell does not support Umbriel.
+Log in again, or start it now with: oms
 The four themes are wallpapers in ~/.local/src/oms/assets/wallpapers_example: oms-red, oms-mono, oms-retro-dark, oms-retro-light. Pick one with: oms wallpaper <file> (add -scheme scheme-monochrome for Mono).
 Starting the shell stops other notification daemons (dunst, mako, swaync) and starts EasyEffects.
 Its network and Bluetooth panels expect NetworkManager and bluetooth.service to be enabled; OMS does not change your services.

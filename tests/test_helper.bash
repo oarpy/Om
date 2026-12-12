@@ -130,7 +130,7 @@ om_load_omi() {
         disks/probe.sh disks/layout.sh tui/wizard.sh tui/confirm-erase.sh tui/install.sh \
         installation/helpers.sh installation/engine.sh installation/preflight.sh \
         installation/storage.sh installation/base.sh installation/system.sh \
-        installation/bootloader.sh installation/keyboard.sh installation/finish.sh distros/archlinux/distro.sh \
+        installation/bootloader.sh installation/keyboard.sh installation/handoff.sh installation/finish.sh distros/archlinux/distro.sh \
         distros/cachyos/distro.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"
@@ -147,7 +147,7 @@ om_load_oms() {
     OMS_DIR="${OM_TEST_ROOT}/modules/oms"
     export OMS_COMPONENT_PATHS="${OM_FIXTURES}/oms/components"
     local file
-    for file in config.sh settings.sh components/registry.sh components/sources.sh components/manager.sh detect.sh \
+    for file in config.sh settings.sh components/registry.sh components/sources.sh components/session.sh components/manager.sh detect.sh \
         ai/targets.sh ai/assets.sh ai/engram.sh tui/status.sh tui/components.sh tui/ai.sh tui/menu.sh; do
         # shellcheck source=/dev/null
         source "${OMS_DIR}/${file}"

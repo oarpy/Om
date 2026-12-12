@@ -24,6 +24,9 @@ declare -grA OMI_DEFAULTS=(
     [username]=""
     [environment]="minimal"
     [disk]=""
+    [home_disk]=""
+    [root_size]=""
+    [home_size]=""
     [encrypt]="false"
 )
 
@@ -35,11 +38,23 @@ OMI_ZONE_TAB="${OMI_ZONE_TAB:-/usr/share/zoneinfo/zone1970.tab}"
 # Smallest disk OMI accepts as installation target (20 GiB).
 OMI_MIN_DISK_BYTES="${OMI_MIN_DISK_BYTES:-21474836480}"
 
+# Smallest partitions OMI accepts when the user chooses a size, in GiB.
+OMI_MIN_ROOT_GIB="${OMI_MIN_ROOT_GIB:-10}"
+OMI_MIN_HOME_GIB="${OMI_MIN_HOME_GIB:-1}"
+
 # Mount point of the system being installed.
 OMI_TARGET="${OMI_TARGET:-/mnt}"
 
 # Device-mapper name of the encrypted root.
 readonly OMI_LUKS_NAME="omi-root"
+
+# Device-mapper name of the encrypted /home while installing, and the name the
+# installed system uses for it (/etc/crypttab).
+readonly OMI_LUKS_HOME_NAME="omi-home"
+readonly OMI_LUKS_HOME_CRYPTTAB_NAME="home"
+
+# Key file of the encrypted /home, on the (encrypted) root file system.
+readonly OMI_LUKS_HOME_KEYFILE="/etc/cryptsetup-keys.d/home.key"
 
 # Directory for installation transcripts (one file per run).
 omi::config::transcript_dir() {

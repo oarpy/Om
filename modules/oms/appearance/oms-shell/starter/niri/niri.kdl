@@ -1,0 +1,9 @@
+// Written by OmShell so the Oms shell starts with Niri the first time.
+// The shell replaces this file with its own generated configuration as soon
+// as it runs; until then it also gives you a terminal (Mod+T) and a way out
+// (Mod+Shift+E).
+spawn-at-startup "oms"
+binds {
+    Mod+T { spawn "alacritty"; }
+    Mod+Shift+E { quit; }
+}

@@ -57,6 +57,11 @@ omi::install::cleanup() {
         om::exec::run -- umount -R "$OMI_TARGET" || true
     fi
     if [[ "$(omi::plan::get encrypt)" == "true" ]]; then
+        # /home first: it is opened after the root volume.
+        if omi::install::has_home_disk \
+            && { om::exec::is_dry_run || [[ -e "/dev/mapper/${OMI_LUKS_HOME_NAME}" ]]; }; then
+            om::exec::run -- cryptsetup close "$OMI_LUKS_HOME_NAME" || true
+        fi
         if om::exec::is_dry_run || [[ -e "/dev/mapper/${OMI_LUKS_NAME}" ]]; then
             om::exec::run -- cryptsetup close "$OMI_LUKS_NAME" || true
         fi

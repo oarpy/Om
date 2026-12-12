@@ -13,6 +13,7 @@ om (executable)
       ├── core/environment.sh  host detection (distro, live ISO, root)
       ├── core/registry.sh ── module discovery + metadata
       ├── core/dispatcher.sh  launches modules as child processes
+      ├── core/handoff.sh ─── a module hands an installed system to OM for optional extra setup
       ├── core/release/ ───── OM's own life cycle: install, update, rollback, uninstall
       └── core/tui/main-menu.sh  main menu built from the registry
 
@@ -97,6 +98,7 @@ min_om_version=0.1.0      # optional
 requires_root=false       # optional, default false
 requires_cmds=            # optional, comma/space separated commands
 compatible_envs=any       # optional: any | archiso | <os-release ID or ID_LIKE>, comma separated
+target_setup=false        # optional, default false: can set up a freshly installed system (see Handoff)
 ```
 
 Registry outcomes:
@@ -133,6 +135,7 @@ Environment provided by the dispatcher:
 | `OM_COLOR` | resolved color mode |
 | `OM_MODULE_ID`, `OM_MODULE_DIR` | identity and location of the module |
 | `OM_LAUNCHED_BY` | `om` when launched by OM; unset when standalone |
+| `OM_HANDOFF_FILE` | where a module that leaves an installed system mounted describes it (see [Handoff](#handoff)); the file normally does not exist |
 
 Exit codes (`core/lib/errors.sh`):
 
@@ -143,6 +146,41 @@ Exit codes (`core/lib/errors.sh`):
 | 2 | usage | shows an error dialog, returns to the menu |
 | 3 | incompatible environment | shows an informational dialog |
 | 130 | cancelled (Ctrl+C) | returns to the menu silently |
+
+### Handoff
+
+Some work belongs to two modules that must not know each other: OMI installs a
+system, and OMS can then set up a desktop in it. Core coordinates this, so
+neither module names the other. It is optional on both sides.
+
+1. The dispatcher creates a private directory and gives the module
+   `OM_HANDOFF_FILE` inside it.
+2. A module that finishes an installation and **leaves the system mounted**
+   writes that file (`key=value`, parsed with `om::kv::parse`, never sourced):
+
+   ```ini
+   handoff_version=1
+   kind=target-system
+   target=/mnt                  # where the system is mounted
+   username=alice               # the account created in it
+   volumes=omi-home,omi-root    # device-mapper volumes, in closing order
+   ```
+
+   It must also accept `--release FILE`: unmount the target and close the
+   volumes. OMI does this; standalone, or in simulation, it unmounts by itself.
+3. When the module exits, Core reads the file (`om::handoff::read` validates
+   every field). If a module declares `target_setup=true` in its manifest and
+   is available (OMS), Core asks whether to set it up in the new system.
+4. If the user agrees, Core installs OM in the new system (`OM_INSTALL_ROOT=<target> om install`),
+   writes `/etc/sudoers.d/99-om-setup` so the new user can run sudo without a
+   password, and runs `arch-chroot <target> runuser -l <user> -c 'exec /usr/bin/om run <id>'`
+   on the normal terminal. The sudoers file is removed afterwards, also when
+   the module fails.
+5. Core always ends by calling the first module again with `--release`, and
+   then asks whether to restart.
+
+Nothing from the file reaches a shell: the command is a fixed string, and the
+target, user name and volume names are checked against strict patterns first.
 
 ### Running a module standalone
 

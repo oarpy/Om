@@ -52,7 +52,9 @@ system-changing command goes through `om::exec::run` in dry-run mode.
 | 7 | Environment | `environments/*/environment.conf` | skipped when the distro defines its own |
 | 8 | Boot loader | the distro's `bootloaders` | UEFI only; skipped when there is only one |
 | 9 | Disk | `lsblk` + `/dev/disk/by-id` | the whole disk will be erased; see [Disks](#disks) |
-| 10 | Storage | the distro's `filesystems` | ext4 or btrfs; optional LUKS2 encryption with a passphrase of 8+ characters |
+| 10 | Home disk | the same disk list, without the system disk | optional: `/home` on a second disk, which is also erased; skipped when the computer has only one disk; see [Disks](#disks) |
+| 11 | Partition sizes | `disks/layout.sh` | "Use all the space" (default) or choose the size of the root partition and, with a home disk, of `/home`; see [Partition sizes](#partition-sizes) |
+| 12 | Storage | the distro's `filesystems` | ext4 or btrfs; optional LUKS2 encryption with a passphrase of 8+ characters |
 
 Navigation:
 
@@ -98,7 +100,7 @@ In installation mode, "in use" disks are disabled and show the reason. In
 the whole flow can be explored on a running system. A plan that names such a
 disk is rejected as soon as it is loaded in installation mode.
 
-**Layout.** Phase 2 erases the whole disk:
+**Layout.** The system disk is erased completely:
 
 | Partition | Size | Content | Mount |
 |---|---|---|---|
@@ -109,11 +111,57 @@ Btrfs root uses the subvolumes `@` (`/`), `@home`, `@log` (`/var/log`),
 `@pkg` (`/var/cache/pacman/pkg`) and `@snapshots` (`/.snapshots`).
 Partitions are addressed as `<stable id>-partN`.
 
+**`/home` on its own disk.** With the optional *Home disk* step (plan field
+`home_disk`), `/home` goes to a second disk, for example the system on an
+NVMe drive and `/home` on a hard disk. That disk is erased completely and
+gets one partition:
+
+| Partition | Size | Content | Mount |
+|---|---|---|---|
+| 1 | the whole disk | the plan's file system (ext4 or btrfs), optionally inside LUKS2 | `/home` |
+
+- The file system and the encryption choice apply to both disks. A btrfs
+  root then has no `@home` subvolume; `/home` is a plain btrfs file system
+  mounted with `noatime,compress=zstd`.
+- An encrypted `/home` is formatted with the same passphrase. OMI also
+  creates a random key file, `/etc/cryptsetup-keys.d/home.key` (mode 0400,
+  on the encrypted root), adds it as a second key and writes
+  `/etc/crypttab`, so the system unlocks `/home` at boot without a second
+  prompt. The passphrase keeps working as a fallback.
+- The home disk must be a different disk from the system disk and pass the
+  same checks (stable ID, 20 GiB or more, not in use).
+- Only whole-disk layouts exist. Reusing an existing partition, or keeping
+  the data of a previous `/home`, is not supported: the disk is always
+  erased.
+
+### Partition sizes
+
+By default the root partition takes everything the system disk has left after
+the 1 GiB ESP, and `/home` (when it has a disk) takes the whole disk. The
+*Partition sizes* step makes them smaller; the plan fields are `root_size`
+and `home_size`, **whole GiB**, empty meaning "all the space".
+
+- Limits: root from 10 GiB (`OMI_MIN_ROOT_GIB`) up to what the disk holds
+  next to the ESP; `/home` from 1 GiB (`OMI_MIN_HOME_GIB`) up to the disk
+  minus the partition table overhead. The step shows both limits and Enter
+  takes the largest.
+- The space that is not used stays **unallocated**. OMI does not create
+  other partitions in it, and the confirmation says how much is left.
+- The size applies to the partition itself; a LUKS2 container, or btrfs
+  subvolumes, live inside it.
+- Choosing another disk drops the size chosen for the previous one.
+- The plan validation checks the sizes against the disks again when
+  installing, so a plan made for a bigger disk is refused with the limit.
+- Sizes are the only layout option: there is no partition editor, no swap
+  partition and no way to create partitions beyond these.
+
 **Confirmation.** Before erasing, `omi::confirm::erase` shows the model,
 device, stable ID, serial, current contents and the layout. The user must
 type `ERASE <kernel name>` (for example `ERASE nvme0n1`); anything else,
 including empty input, cancels. It probes the disks again first, so a disk
-that became unusable in the meantime is refused.
+that became unusable in the meantime is refused. When `/home` has its own
+disk, that disk gets a second, separate confirmation (`ERASE sdb`): typing
+the first one never covers it.
 
 ## Installation
 
@@ -130,19 +178,30 @@ through `om::exec::run`.
 | # | Step | What it does |
 |---|---|---|
 | 1 | preflight | checks root, live ISO, UEFI, network and required commands; enables NTP |
-| 2 | partition | `wipefs`, `sgdisk --zap-all`, GPT with ESP (`ef00`) and root (`8300`, or `8309` when encrypted) |
-| 3 | encrypt | `cryptsetup luksFormat` (LUKS2) and `open` as `omi-root`; the passphrase is passed through stdin, byte for byte |
-| 4 | format | FAT32 for the ESP, ext4 or btrfs for root |
-| 5 | mount | btrfs subvolumes with `noatime,compress=zstd`; ESP at `/boot` |
+| 2 | partition | `wipefs`, `sgdisk --zap-all`, GPT with ESP (`ef00`) and root (`8300`, or `8309` when encrypted), of the chosen size or the rest of the disk; the same for the home disk when there is one (a single partition) |
+| 3 | encrypt | `cryptsetup luksFormat` (LUKS2) and `open` as `omi-root` (and `omi-home`); the passphrase is passed through stdin, byte for byte |
+| 4 | format | FAT32 for the ESP, ext4 or btrfs for root (and for `/home`) |
+| 5 | mount | btrfs subvolumes with `noatime,compress=zstd`; ESP at `/boot`; the home disk at `/home` |
 | 6 | repositories | distribution hook (Arch uses the live ISO's mirrors) |
 | 7 | packages | `pacstrap -K`, see below |
 | 8 | fstab | `genfstab -U` |
-| 9 | system | time zone, clock, locale, console keymap, host name, hosts; `sd-encrypt` hooks when encrypted; `mkinitcpio -P`; enables NetworkManager and `fstrim.timer` |
+| 9 | system | time zone, clock, locale, console keymap, host name, hosts; `sd-encrypt` hooks when encrypted; `mkinitcpio -P`; key file and `/etc/crypttab` for an encrypted home disk; enables NetworkManager and `fstrim.timer` |
 | 10 | users | user in `wheel` with the hashed password (`chpasswd -e`), root locked, `/etc/sudoers.d/10-wheel` checked with `visudo` |
 | 11 | bootloader | removes the firmware entries of the erased partitions; systemd-boot (`bootctl install` plus a loader entry) or GRUB (`grub-install`, `grub-mkconfig`); firmware entry with `efibootmgr`, see [Boot entries](#boot-entries) |
 | 12 | environment | the profile's files, the [keyboard layout](#keyboard-layout) of graphical sessions, the profile's services |
 | 13 | post_install | distribution hook |
-| 14 | finalize | copies the transcript to `/var/log/omi/install.log`, unmounts, closes LUKS |
+| 14 | finalize | copies the transcript to `/var/log/omi/install.log`, unmounts, closes LUKS (`/home` first) |
+
+### After the installation
+
+Launched by OM (`om`, or `om run omi`), OMI does not unmount the new system at
+the end of a real installation. It keeps it mounted, describes it in the
+handoff file OM gave it (`OM_HANDOFF_FILE`) and returns to OM, which can offer
+to set up another module inside it, then asks `omi --release FILE` to unmount
+it and asks about the restart. See
+[Handoff](architecture.md#handoff). OMI itself knows nothing about the other
+module. Standalone (`modules/omi/main.sh`) and in simulation, OMI unmounts and
+asks about the restart itself, as before.
 
 ### Boot entries
 
@@ -195,7 +254,7 @@ which is never logged.
 
 **Failures.** The engine stops at the first failing step and unmounts the
 target. It also closes the LUKS volume and reports the step and the
-transcript. The disk may be partially written.
+transcript. The disks may be partially written.
 
 ## Distributions
 

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Test fixture: stands in for arch-chroot so the handoff can be rehearsed.
+# The tests run the handoff in dry-run mode, so this is only looked up
+# (om::validate::command_exists), never executed.
+exit 0

@@ -5,6 +5,36 @@ All notable changes to OM are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **OMI: choose the size of the partitions.** A new wizard step (*Partition
+  sizes*, plan fields `root_size` and `home_size`, whole GiB) makes the root
+  and `/home` partitions smaller than the whole disk; the rest stays
+  unallocated and the erase confirmation says how much. By default nothing
+  changes: each partition takes all the space.
+
+- **OMI: `/home` on its own disk.** A new optional wizard step (*Home disk*,
+  plan field `home_disk`) puts `/home` on a second disk, for example the
+  system on an NVMe drive and `/home` on a hard disk. That disk is erased and
+  gets one partition with the plan's file system; with encryption it is a
+  second LUKS2 volume that unlocks at boot through a key file kept on the
+  encrypted root. Each erased disk needs its own typed confirmation. Plans
+  without `home_disk` behave as before.
+- **OM Core: a module can hand an installed system to OM** (`core/handoff.sh`).
+  OMI now leaves the new system mounted when OM launched it, and OM offers to
+  set up a module that declares `target_setup=true` (OMS) inside it, with
+  `arch-chroot`, as the new user, with a temporary passwordless sudo rule that
+  is always removed. OM is installed in the new system too. OMI and OMS still
+  do not know each other. OM then releases the system (`omi --release FILE`)
+  and asks about the restart.
+- **OMS: no manual steps after applying a desktop.** Applying an environment or
+  the Oms shell now connects the shell to the installed compositors
+  (`oms install hyprland` / `niri`, with a starter file that launches `oms`
+  until the shell writes its own) and starts the environment when you log in
+  on tty1, through a managed block in `~/.bash_profile` (no automatic login;
+  `session_autostart=false` turns it off). New shared helper
+  `om::fs::managed_block`.
+
 ## [0.7.1] — First real installations (OMI 0.7.2)
 
 OMI installed systems for real for the first time, in QEMU virtual machines

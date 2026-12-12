@@ -87,7 +87,7 @@ setup() {
 
 @test "omi: the environment step offers all three profiles" {
     run "${OM_TEST_ROOT}/modules/omi/main.sh" --export-plan "${BATS_TEST_TMPDIR}/plan.conf" \
-        <<<$'1\n\n\n\n\nalice\npw\npw\n3\n1\n1\n1\n1\n'
+        <<<$'1\n\n\n\n\nalice\npw\npw\n3\n1\n1\n1\n1\n1\n1\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"2) Desktop (KDE Plasma) - Wayland desktop environment with stock KDE Plasma"* ]]
     [[ "$output" == *"3) Tiling (Sway) - Wayland tiling window manager with stock Sway"* ]]

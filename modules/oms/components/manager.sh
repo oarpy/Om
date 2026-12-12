@@ -26,6 +26,8 @@
 #       Fills OMS_INSPECT_* (see below) and OMS_INSPECT_STATE:
 #       applied | partial | absent
 #   oms::component::apply <id> <with_optional:0|1>
+#       Afterwards connects the Oms shell to the compositors and sets the
+#       session to start at login (components/session.sh).
 #       Returns 0 on success; fills OMS_APPLY_LOG (lines) and OMS_APPLY_BACKUPS
 #       (backup directory, empty when nothing was replaced).
 
@@ -344,6 +346,8 @@ oms::component::apply() {
     elif (( ${#OMS_INSPECT_FILES_CREATE[@]} + ${#OMS_INSPECT_FILES_UPDATE[@]} == 0 )); then
         OMS_APPLY_LOG+=("Configuration: already up to date")
     fi
+
+    oms::session::after_apply "$id"
 
     om::log::info "components: ${id} applied"
     return 0

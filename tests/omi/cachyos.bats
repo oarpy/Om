@@ -162,7 +162,7 @@ setup() {
 
 @test "omi: CachyOS can be chosen in the wizard and defaults to btrfs" {
     run "${OM_TEST_ROOT}/modules/omi/main.sh" --export-plan "${BATS_TEST_TMPDIR}/plan.conf" \
-        <<<$'2\n\n\n\n\nalice\npw\npw\n1\n1\n1\n2\n1\n'
+        <<<$'2\n\n\n\n\nalice\npw\npw\n1\n1\n1\n1\n1\n2\n1\n'
     [ "$status" -eq 0 ]
     [[ "$output" == *"2) CachyOS - Arch-based distribution with optimized repositories and kernels"* ]]
     grep -qx 'distro=cachyos' "${BATS_TEST_TMPDIR}/plan.conf"

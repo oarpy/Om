@@ -13,6 +13,7 @@ __OMI_SUMMARY_LOADED=1
 omi::summary::value() {
     local field="$1" value
     [[ "$field" == "keyboard" ]] && field="keymap"
+    [[ "$field" == "home" ]] && field="home_disk"
     value="$(omi::plan::get "$field")"
 
     case "$field" in
@@ -38,6 +39,28 @@ omi::summary::value() {
                 printf '%s (erased)' "$(omi::disks::label "$dev")"
             else
                 printf '%s' "${value:-not selected}"
+            fi
+            ;;
+        sizes)
+            local root_text="the rest of the disk" home_text="the whole disk"
+            [[ -n "$(omi::plan::get root_size)" ]] && root_text="$(omi::plan::get root_size) GiB"
+            [[ -n "$(omi::plan::get home_size)" ]] && home_text="$(omi::plan::get home_size) GiB"
+            if [[ -z "$(omi::plan::get root_size)" && -z "$(omi::plan::get home_size)" ]]; then
+                printf 'All the space'
+            elif [[ -n "$(omi::plan::get home_disk)" ]]; then
+                printf 'Root %s, /home %s' "$root_text" "$home_text"
+            else
+                printf 'Root %s' "$root_text"
+            fi
+            ;;
+        home_disk)
+            local home_dev
+            if [[ -z "$value" ]]; then
+                printf 'On the system disk'
+            elif home_dev="$(omi::disks::find_by_id "$value")"; then
+                printf '%s (erased, mounted at /home)' "$(omi::disks::label "$home_dev")"
+            else
+                printf '%s' "$value"
             fi
             ;;
         storage)
@@ -105,7 +128,7 @@ omi::summary::run() {
         else
             labels+=("Save plan to a file" "Install" "$exit_label")
             hints+=("Write the plan (without passwords) to reuse it with --plan" \
-                "Erase the disk and install" "Leave the installer")
+                "Erase the disk(s) and install" "Leave the installer")
         fi
 
         if ! om::nav::menu choice "Installation summary" "$(omi::wizard::subtitle)" labels enabled hints; then
