@@ -50,6 +50,8 @@ source "${OMS_DIR}/setup/services.sh"
 source "${OMS_DIR}/setup/categories.sh"
 # shellcheck source=modules/oms/setup/selection.sh
 source "${OMS_DIR}/setup/selection.sh"
+# shellcheck source=modules/oms/setup/engine.sh
+source "${OMS_DIR}/setup/engine.sh"
 # shellcheck source=modules/oms/components/session.sh
 source "${OMS_DIR}/components/session.sh"
 # shellcheck source=modules/oms/components/manager.sh

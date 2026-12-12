@@ -53,6 +53,20 @@ oms::session::_autostart() {
     [[ -n "$command" ]] || return 0
     name="$(oms::registry::get "$id" name)"
 
+    # A login manager starts the session itself; two starters would fight, and a
+    # block written earlier is taken out so a later run is consistent.
+    if oms::services::in_charge; then
+        printf -v stamp '%(%Y%m%d-%H%M%S)T' -1
+        result="$(om::fs::remove_block "${HOME}/.bash_profile" "$OMS_SESSION_BLOCK_ID" \
+            "$(oms::config::backups_dir)/${stamp}" 2>/dev/null)" || result="unchanged"
+        if [[ "$result" == "removed" ]]; then
+            OMS_APPLY_LOG+=("Session: a login manager starts ${name}; the tty1 start in ~/.bash_profile was removed")
+        else
+            OMS_APPLY_LOG+=("Session: a login manager starts ${name}, so it is not started from tty1")
+        fi
+        return 0
+    fi
+
     if [[ "$(oms::settings::get session_autostart)" == "false" ]]; then
         OMS_APPLY_LOG+=("Session: not started at login (session_autostart=false)")
         return 0
@@ -123,17 +137,23 @@ oms::session::_link() {
     done
 }
 
+# Runs after an apply. The component can be a whole selection (setup/engine.sh):
+# what it requires is looked at too, so the session of the chosen environment is
+# set up and the shell is connected, each once.
 oms::session::after_apply() {
-    local id="$1"
+    local id="$1" member needs_link=0
+    local -a members=()
 
-    case "$(oms::registry::get "$id" type)" in
-        environment) oms::session::_autostart "$id" ;;
-    esac
+    oms::component::closure "$id" members
+    for member in "${members[@]}"; do
+        if [[ "$(oms::registry::get "$member" type)" == "environment" ]]; then
+            oms::session::_autostart "$member"
+            needs_link=1
+        fi
+        [[ "$member" == "oms-shell" ]] && needs_link=1
+    done
     # The Oms shell and the environments are applied in any order, so the
     # connection is checked after each.
-    case "$id" in
-        oms-shell) oms::session::_link ;;
-        *) [[ "$(oms::registry::get "$id" type)" == "environment" ]] && oms::session::_link ;;
-    esac
+    (( needs_link )) && oms::session::_link
     return 0
 }

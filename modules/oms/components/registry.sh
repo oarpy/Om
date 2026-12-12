@@ -159,6 +159,40 @@ oms::registry::_check_requirements() {
     done
 }
 
+# oms::registry::register_virtual <id> <name> <requires...>
+#   A component that exists only in memory and requires other components, so a
+#   whole selection can be inspected and applied as one (setup/engine.sh). It
+#   is available only when everything it requires is. Registering it again
+#   replaces its requirements.
+oms::registry::register_virtual() {
+    local id="$1" name="$2" required
+    shift 2
+    local available="true" reason=""
+
+    for required in "$@"; do
+        if ! oms::registry::has "$required"; then
+            available="false"
+            reason="requires unknown component '${required}'"
+        elif [[ "$(oms::registry::get "$required" available)" != "true" ]]; then
+            available="false"
+            reason="requires ${required}, which is not available"
+        fi
+    done
+    if ! oms::registry::has "$id"; then
+        OMS_COMPONENT_IDS+=("$id")
+    fi
+    OMS_COMPONENTS["${id}:id"]="$id"
+    OMS_COMPONENTS["${id}:name"]="$name"
+    OMS_COMPONENTS["${id}:description"]="A selection of components"
+    OMS_COMPONENTS["${id}:type"]="component"
+    OMS_COMPONENTS["${id}:order"]="9999"
+    OMS_COMPONENTS["${id}:available"]="$available"
+    OMS_COMPONENTS["${id}:unavailable_reason"]="$reason"
+    OMS_COMPONENTS["${id}:requires"]="$*"
+    OMS_COMPONENTS["${id}:category"]=""
+    OMS_COMPONENTS["${id}:dir"]="${OMS_DIR}/setup/selection"
+}
+
 oms::registry::load() {
     local dir conf line
     local -a paths=() ordered=()

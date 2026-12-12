@@ -59,6 +59,8 @@ declare -ga OMS_INSPECT_FETCH_PENDING=() OMS_INSPECT_BLOCKERS=()
 OMS_INSPECT_STATE=""
 declare -ga OMS_APPLY_LOG=()
 OMS_APPLY_BACKUPS=""
+# The stage of an apply that is running, or the one that failed.
+OMS_APPLY_STAGE=""
 
 # Depth-first: requirements before the component, each once (cycle-safe).
 oms::component::closure() {
@@ -280,6 +282,7 @@ oms::component::apply() {
 
     OMS_APPLY_LOG=()
     OMS_APPLY_BACKUPS=""
+    OMS_APPLY_STAGE="checks"
     oms::component::inspect "$id" || return 1
     if [[ "$(oms::registry::get "$id" available)" != "true" ]]; then
         om::log::error "components: ${id} is not available"
@@ -308,6 +311,7 @@ oms::component::apply() {
             fi
         done
     fi
+    OMS_APPLY_STAGE="packages"
     if (( ${#packages[@]} > 0 )); then
         om::log::info "components: ${id}: installing ${packages[*]}"
         if ! om::pkg::install "${packages[@]}"; then
@@ -324,8 +328,10 @@ oms::component::apply() {
     fi
     (( ${#skipped[@]} == 0 )) \
         || OMS_APPLY_LOG+=("Optional packages skipped (not in your repositories): ${skipped[*]}")
+    OMS_APPLY_STAGE="AUR packages"
     oms::aur::stage || return 1
 
+    OMS_APPLY_STAGE="downloads and builds"
     # inspect's results are reused below; keep the list before sources run.
     pending=("${OMS_INSPECT_FETCH_PENDING[@]}")
     for key in "${pending[@]}"; do
@@ -341,6 +347,7 @@ oms::component::apply() {
         fi
     done
 
+    OMS_APPLY_STAGE="files"
     printf -v stamp '%(%Y%m%d-%H%M%S)T' -1
     backup_root="$(oms::config::backups_dir)/${stamp}"
     (( ${#OMS_INSPECT_FILES_CREATE[@]} + ${#OMS_INSPECT_FILES_UPDATE[@]} > OMS_FILE_LIST_LIMIT )) && many=1
@@ -366,9 +373,13 @@ oms::component::apply() {
         OMS_APPLY_LOG+=("Configuration: already up to date")
     fi
 
+    OMS_APPLY_STAGE="system files"
     oms::system::stage "$backup_root" || return 1
+    OMS_APPLY_STAGE="services"
     oms::services::stage || return 1
+    OMS_APPLY_STAGE="connections"
     oms::session::after_apply "$id"
+    OMS_APPLY_STAGE=""
 
     om::log::info "components: ${id} applied"
     return 0

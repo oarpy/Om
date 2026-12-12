@@ -10,6 +10,8 @@
 #   session_autostart
 #                 true (default) | false: start the session of the environment
 #                 you applied when you log in on tty1 (components/session.sh)
+#   terminal      id of the terminal chosen in the setup wizard; oms-terminal
+#                 opens it
 #
 # Public API:
 #   oms::settings::load             returns 1 only when the file is unreadable
@@ -28,6 +30,7 @@ oms::settings::_valid() {
         environment) [[ -z "$2" ]] || om::validate::module_id "$2" ;;
         ai_targets) [[ -z "$2" || "$2" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]] ;;
         session_autostart) [[ "$2" == "true" || "$2" == "false" ]] ;;
+        terminal) [[ -z "$2" || "$2" =~ ^[a-z][a-z0-9-]*$ ]] ;;
         *) return 1 ;;
     esac
 }
