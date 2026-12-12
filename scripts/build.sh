@@ -10,6 +10,10 @@
 #   --output <dir>   where to write (default: dist/)
 #   --allow-dirty    build from a tree with uncommitted changes
 #
+# A passphrase-protected key needs its passphrase in OM_RELEASE_KEY_PASSPHRASE
+# (it is passed to openssl through the environment, never on its command
+# line); without it openssl would ask on the terminal, which CI has not got.
+#
 # Writes, ready to publish under the release URL (config/defaults.conf):
 #   om-<version>.tar.gz   every tracked file of core/release/contents.list
 #   release.conf          the manifest: version, archive name and SHA-256
@@ -146,8 +150,10 @@ if [[ -z "$key" ]]; then
     exit 0
 fi
 
-openssl pkeyutl -sign -inkey "$key" -rawin -in "$manifest" -out "${manifest}.sig" \
-    || fail "could not sign the manifest"
+passin=()
+[[ -n "${OM_RELEASE_KEY_PASSPHRASE:-}" ]] && passin=(-passin env:OM_RELEASE_KEY_PASSPHRASE)
+openssl pkeyutl -sign -inkey "$key" "${passin[@]}" -rawin -in "$manifest" -out "${manifest}.sig" </dev/null \
+    || fail "could not sign the manifest (a protected key needs OM_RELEASE_KEY_PASSPHRASE)"
 if ! om::fetch::verify_signature "$manifest" "${manifest}.sig" "$pubkey"; then
     rm -f -- "${manifest}.sig"
     fail "the signing key is not the private half of ${pubkey}"
