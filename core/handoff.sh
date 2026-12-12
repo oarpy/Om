@@ -133,7 +133,8 @@ om::handoff::_prepare() {
 
     # OM itself goes into the new system: the module runs from there, and the
     # user keeps `om` after the first boot.
-    om::exec::run -- env "OM_INSTALL_ROOT=${target}" "${OM_ROOT}/om" install || return 1
+    # --passthrough: its progress belongs on the terminal, not in the log.
+    om::exec::run --passthrough -- env "OM_INSTALL_ROOT=${target}" "${OM_ROOT}/om" install || return 1
 
     # shellcheck disable=SC2034 # passed by name to om::exec::run --stdin-var
     rule="${username} ALL=(ALL:ALL) NOPASSWD: ALL"$'\n'
@@ -158,8 +159,10 @@ om::handoff::_setup() {
     if (( rc == 0 )); then
         om::log::info "handoff: running ${module} in ${target} as ${username}"
         # The command is a fixed string; nothing from the handoff file reaches
-        # the shell that runuser starts.
-        om::exec::run -- arch-chroot "$target" runuser -l "$username" -c "exec /usr/bin/om run ${module}" || rc=$?
+        # the shell that runuser starts. --passthrough: the module is
+        # interactive, so it gets the terminal. Without it everything it draws
+        # goes to the log file and the user is left at an empty screen.
+        om::exec::run --passthrough -- arch-chroot "$target" runuser -l "$username" -c "exec /usr/bin/om run ${module}" || rc=$?
     fi
     om::handoff::_cleanup "$target"
     return "$rc"
