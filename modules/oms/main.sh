@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/oms/main.sh — OmShell (OMS) entry point.
-# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.6.2),
+# Requires: Bash >= 4.4, OM's shared layer (core/lib/shared.sh, OM >= 0.8.0),
 #           pacman.
 #
 # Runs launched by OM (which provides OM_LIB_DIR) or standalone:
@@ -26,8 +26,8 @@ if [[ ! -r "${OMS_LIB_DIR}/shared.sh" ]]; then
 fi
 # shellcheck source=core/lib/shared.sh
 source "${OMS_LIB_DIR}/shared.sh" || exit 3
-if ! declare -F om::pkg::read_list om::fs::deploy om::kv::write om::ui::input_closed om::fetch::download om::validate::tree_path >/dev/null; then
-    printf 'oms: error: the OM shared library is too old (OM 0.6.2 or newer is required)\n' >&2
+if ! declare -F om::pkg::read_list om::fs::deploy om::kv::write om::ui::input_closed om::fetch::download om::validate::tree_path om::fs::managed_block >/dev/null; then
+    printf 'oms: error: the OM shared library is too old (OM 0.8.0 or newer is required)\n' >&2
     exit 3
 fi
 
