@@ -21,6 +21,13 @@ All notable changes to OM are documented here. Versions follow
   is always removed. OM is installed in the new system too. OMI and OMS still
   do not know each other. OM then releases the system (`omi --release FILE`)
   and asks about the restart.
+- **OMS: no manual steps after applying a desktop.** Applying an environment or
+  the Oms shell now connects the shell to the installed compositors
+  (`oms install hyprland` / `niri`, with a starter file that launches `oms`
+  until the shell writes its own) and starts the environment when you log in
+  on tty1, through a managed block in `~/.bash_profile` (no automatic login;
+  `session_autostart=false` turns it off). New shared helper
+  `om::fs::managed_block`.
 
 ## [0.7.1] — First real installations (OMI 0.7.2)
 

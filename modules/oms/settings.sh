@@ -7,6 +7,9 @@
 #   environment   id of the environment the user chose to manage with OMS
 #   ai_targets    AI agents OMS sets up: empty = every detected one, "none",
 #                 or a comma-separated list of target ids
+#   session_autostart
+#                 true (default) | false: start the session of the environment
+#                 you applied when you log in on tty1 (components/session.sh)
 #
 # Public API:
 #   oms::settings::load             returns 1 only when the file is unreadable
@@ -24,6 +27,7 @@ oms::settings::_valid() {
     case "$1" in
         environment) [[ -z "$2" ]] || om::validate::module_id "$2" ;;
         ai_targets) [[ -z "$2" || "$2" =~ ^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$ ]] ;;
+        session_autostart) [[ "$2" == "true" || "$2" == "false" ]] ;;
         *) return 1 ;;
     esac
 }

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Test double for the `oms` program (the Oms shell's command line): records
+# the call. OM_TEST_OMS_FAIL makes it fail, OM_TEST_OMS_LOG names the log.
+[[ -n "${OM_TEST_OMS_LOG:-}" ]] && printf 'oms %s\n' "$*" >>"$OM_TEST_OMS_LOG"
+[[ -n "${OM_TEST_OMS_FAIL:-}" ]] && exit 1
+exit 0

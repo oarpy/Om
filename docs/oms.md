@@ -9,8 +9,9 @@ was installed with OMI.
 > and Hyprland can be installed with the programs their default
 > configuration expects, and OM has its own desktop shell, **Oms**, built
 > from the sources in this repository. **Nothing here has been installed on a real system
-> yet**: the flows are covered by tests with doubles and by dry runs. OMS
-> writes no compositor configuration; see [Open points](#open-points).
+> yet**: the flows are covered by tests with doubles and by dry runs. After
+> applying an environment or the Oms shell, OMS connects them and starts the
+> session at login by itself; see [After applying](#after-applying).
 
 ## Usage
 
@@ -191,8 +192,6 @@ The only preset is `Oms Default` and the only fixed colour set is Gruvbox.
 
 What OMS deliberately does **not** do, and the notes tell the user:
 
-- Connect the shell to the compositor: `oms install hyprland` or
-  `oms install niri` appends one line to the compositor's configuration.
 - Change services, or add the user to the `input` group that `omctl` may
   need.
 
@@ -247,7 +246,40 @@ Notes per environment:
 - **Niri** starts `waybar` at login by default.
 - **Hyprland** starts no bar by default.
 
-OMS installs no display manager.
+OMS installs no display manager. See [After applying](#after-applying) for
+how a session starts without one.
+
+### After applying
+
+After an environment or the Oms shell is applied successfully, OMS does two
+things by itself (`components/session.sh`). Neither can make the apply fail:
+the packages and files are already in place, and any problem is reported with
+the command to run by hand.
+
+1. **It connects the Oms shell to the compositors.** For every compositor the
+   shell supports (`compositors=` in the `oms-shell` component: Hyprland and
+   Niri) that is installed, OMS runs `oms install <compositor>`, which adds
+   one line to that compositor's configuration. It works in either order,
+   because it is checked after each apply and only once `oms` is built. The
+   line points to a file the shell writes only after it first runs, so OMS
+   also leaves a **starter file** in `~/.local/share/oms/` (`hyprland.conf`,
+   `hyprland.lua` or `niri.kdl`, from `appearance/oms-shell/starter/`) that
+   starts `oms` and gives a terminal (`SUPER+Q` in Hyprland, `Mod+T` and
+   `Mod+Shift+E` in Niri). It is created only when absent and the shell
+   replaces it.
+2. **It starts the session at login.** A block between `# BEGIN OMS session`
+   and `# END OMS session` in `~/.bash_profile` runs the environment's
+   `session_command` (`start-hyprland`, `niri-session`, `start-umbriel`) when
+   you log in on **tty1**, outside a graphical session. It is `exec`, so
+   leaving the session returns to the login prompt, and the password is still
+   asked: there is no automatic login. Applying another environment replaces
+   the block. The rest of the file is never touched, and the previous file is
+   backed up like every replaced file.
+
+Set `session_autostart=false` in the [settings](#settings) to skip the second
+step. To undo it later, delete the block.
+
+OMS only writes `~/.bash_profile`, so it assumes bash is the login shell.
 
 **Manage with OMS** stores the chosen environment in the settings. Nothing
 uses it yet.
@@ -259,6 +291,11 @@ uses it yet.
 - **Umbriel has no OM shell.** The Oms shell does not support it.
 - **The Oms shell has never been started.** Its backend builds and passes
   its tests, but nothing was checked on a running desktop.
+- **The automatic connection and session start have not run on a real
+  desktop.** They are covered by tests with a double for `oms`. In
+  particular, the starter files use the syntax of the compositors' own
+  configurations and of the generators in `modules/oms/omctl`, but were not
+  loaded by a real Hyprland or Niri.
 - **Compositor configuration.** OMS can deploy configuration files, but
   their content is not defined, and each file must be validated with its
   compositor, which needs the compositors installed.
@@ -276,6 +313,7 @@ warning in the log.
 |---|---|
 | `environment` | id of the environment OMS manages |
 | `ai_targets` | AI agents OMS sets up: empty (all installed), `none`, or a comma list |
+| `session_autostart` | `true` (default) or `false`: start the applied environment when you log in on tty1 |
 
 ## Layout
 
@@ -286,7 +324,7 @@ modules/oms/
 ├── settings.sh             user settings
 ├── detect.sh               running and installed environments
 ├── components/             registry.sh (discovery), sources.sh (pinned sources),
-│                           manager.sh (inspect, apply)
+│                           manager.sh (inspect, apply), session.sh (connect, start at login)
 ├── ai/                     the AI subsystem (see ai.md)
 ├── tui/                    menu.sh, status.sh, components.sh, ai.sh
 ├── environments/<id>/      Umbriel, Niri, Hyprland
