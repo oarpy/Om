@@ -99,6 +99,7 @@ requires_root=false       # optional, default false
 requires_cmds=            # optional, comma/space separated commands
 compatible_envs=any       # optional: any | archiso | <os-release ID or ID_LIKE>, comma separated
 target_setup=false        # optional, default false: can set up a freshly installed system (see Handoff)
+target_setup_args=        # optional: one word OM appends to `om run <id>` when it does that (OMS: setup)
 ```
 
 Registry outcomes:
