@@ -170,6 +170,17 @@ through `om::exec::run`.
 | 13 | post_install | distribution hook |
 | 14 | finalize | copies the transcript to `/var/log/omi/install.log`, unmounts, closes LUKS (`/home` first) |
 
+### After the installation
+
+Launched by OM (`om`, or `om run omi`), OMI does not unmount the new system at
+the end of a real installation. It keeps it mounted, describes it in the
+handoff file OM gave it (`OM_HANDOFF_FILE`) and returns to OM, which can offer
+to set up another module inside it, then asks `omi --release FILE` to unmount
+it and asks about the restart. See
+[Handoff](architecture.md#handoff). OMI itself knows nothing about the other
+module. Standalone (`modules/omi/main.sh`) and in simulation, OMI unmounts and
+asks about the restart itself, as before.
+
 ### Boot entries
 
 The firmware entry is named after the distribution and points at the new

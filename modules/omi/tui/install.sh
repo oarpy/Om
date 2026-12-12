@@ -60,6 +60,15 @@ omi::install::show_result() {
         return 1
     fi
 
+    if (( OMI_HANDOFF_WRITTEN )); then
+        # OM Core continues with the mounted system and asks about the restart.
+        om::ui::message "Installation complete" \
+            "$(omi::catalog::distro "$(omi::plan::get distro)" name) was installed on $(omi::plan::get disk)." \
+            "" "The new system is still mounted. OM continues from here." \
+            "Transcript: ${OMI_TRANSCRIPT} (also copied to /var/log/omi/install.log)"
+        return 0
+    fi
+
     local -a where=("$(omi::catalog::distro "$(omi::plan::get distro)" name) was installed on $(omi::plan::get disk).")
     if [[ -n "$(omi::plan::get home_disk)" ]]; then
         where+=("/home is on $(omi::plan::get home_disk).")

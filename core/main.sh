@@ -21,6 +21,8 @@ source "${OM_ROOT}/core/config.sh" || return 1
 source "${OM_ROOT}/core/environment.sh" || return 1
 # shellcheck source=core/registry.sh
 source "${OM_ROOT}/core/registry.sh" || return 1
+# shellcheck source=core/handoff.sh
+source "${OM_ROOT}/core/handoff.sh" || return 1
 # shellcheck source=core/dispatcher.sh
 source "${OM_ROOT}/core/dispatcher.sh" || return 1
 # shellcheck source=core/release/layout.sh

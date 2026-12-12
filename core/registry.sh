@@ -17,7 +17,8 @@
 #   om::registry::has <id>
 #   om::registry::get <id> <field>       id name version description entry dir
 #                                        om_api min_om_version requires_root
-#                                        requires_cmds compatible_envs status reason
+#                                        requires_cmds compatible_envs target_setup
+#                                        status reason
 
 [[ -n "${__OM_CORE_REGISTRY_LOADED:-}" ]] && return 0
 __OM_CORE_REGISTRY_LOADED=1
@@ -153,6 +154,9 @@ om::registry::load_manifest() {
         [[ "$token" =~ ^[A-Za-z0-9._+-]+$ ]] \
             || { om::registry::_invalid "$conf" "invalid command name '${token}'"; return 1; }
     done
+    manifest[target_setup]="${manifest[target_setup]:-false}"
+    om::validate::bool "${manifest[target_setup]}" \
+        || { om::registry::_invalid "$conf" "target_setup must be true or false"; return 1; }
     om::validate::relative_path "${manifest[entry]}" \
         || { om::registry::_invalid "$conf" "entry must be a relative path inside the module"; return 1; }
     [[ -f "${mod_dir}/${manifest[entry]}" && -r "${mod_dir}/${manifest[entry]}" ]] \
@@ -169,6 +173,7 @@ om::registry::load_manifest() {
     OM_REGISTRY["${id}:requires_root"]="${manifest[requires_root]}"
     OM_REGISTRY["${id}:requires_cmds"]="${manifest[requires_cmds]:-}"
     OM_REGISTRY["${id}:compatible_envs"]="${manifest[compatible_envs]:-any}"
+    OM_REGISTRY["${id}:target_setup"]="${manifest[target_setup]}"
 
     reason="$(om::registry::_check_compat "$id")"
     if [[ -n "$reason" ]]; then

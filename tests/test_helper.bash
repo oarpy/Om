@@ -130,7 +130,7 @@ om_load_omi() {
         disks/probe.sh disks/layout.sh tui/wizard.sh tui/confirm-erase.sh tui/install.sh \
         installation/helpers.sh installation/engine.sh installation/preflight.sh \
         installation/storage.sh installation/base.sh installation/system.sh \
-        installation/bootloader.sh installation/keyboard.sh installation/finish.sh distros/archlinux/distro.sh \
+        installation/bootloader.sh installation/keyboard.sh installation/handoff.sh installation/finish.sh distros/archlinux/distro.sh \
         distros/cachyos/distro.sh; do
         # shellcheck source=/dev/null
         source "${OMI_DIR}/${file}"

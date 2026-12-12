@@ -55,7 +55,7 @@ source "${OMI_DIR}/tui/summary.sh"
 source "${OMI_DIR}/tui/confirm-erase.sh"
 # shellcheck source=modules/omi/tui/install.sh
 source "${OMI_DIR}/tui/install.sh"
-for __omi_file in helpers engine preflight storage base system bootloader keyboard finish; do
+for __omi_file in helpers engine preflight storage base system bootloader keyboard handoff finish; do
     # shellcheck source=/dev/null
     source "${OMI_DIR}/installation/${__omi_file}.sh"
 done
@@ -85,6 +85,8 @@ Options:
   --export-plan FILE   run the wizard, save the plan to FILE and exit
   --experimental-install
                        allow REAL installations (the engine is not validated yet)
+  --release FILE       unmount the system an earlier run left to OM, using the
+                       handoff file OM Core kept (used by OM; not interactive)
   -h, --help           show this help
   -V, --version        show the version
 
@@ -177,7 +179,7 @@ omi::start_from_plan() {
 }
 
 omi::main() {
-    local force_dry_run=0 plan_file="" export_file="" rc
+    local force_dry_run=0 plan_file="" export_file="" release_file="" rc
     local -a reasons=()
 
     om::log::set_tag "omi"
@@ -200,6 +202,14 @@ omi::main() {
             --experimental-install)
                 OMI_EXPERIMENTAL_INSTALL=1
                 shift
+                ;;
+            --release)
+                if (( $# < 2 )) || [[ -z "$2" ]]; then
+                    om::error::print "--release requires a file argument"
+                    return "$OM_EXIT_USAGE"
+                fi
+                release_file="$2"
+                shift 2
                 ;;
             --plan | --export-plan)
                 if (( $# < 2 )) || [[ -z "$2" ]]; then
@@ -228,6 +238,12 @@ omi::main() {
 
     omi::init
     om::log::info "${OMI_NAME} ${OMI_VERSION} started (launched by: ${OM_LAUNCHED_BY:-standalone})"
+
+    if [[ -n "$release_file" ]]; then
+        (( force_dry_run )) && om::exec::set_dry_run true
+        omi::handoff::release "$release_file"
+        return $?
+    fi
 
     omi::simulation_reasons reasons "$force_dry_run"
     if (( ${#reasons[@]} > 0 )); then

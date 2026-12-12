@@ -14,6 +14,13 @@ All notable changes to OM are documented here. Versions follow
   second LUKS2 volume that unlocks at boot through a key file kept on the
   encrypted root. Each erased disk needs its own typed confirmation. Plans
   without `home_disk` behave as before.
+- **OM Core: a module can hand an installed system to OM** (`core/handoff.sh`).
+  OMI now leaves the new system mounted when OM launched it, and OM offers to
+  set up a module that declares `target_setup=true` (OMS) inside it, with
+  `arch-chroot`, as the new user, with a temporary passwordless sudo rule that
+  is always removed. OM is installed in the new system too. OMI and OMS still
+  do not know each other. OM then releases the system (`omi --release FILE`)
+  and asks about the restart.
 
 ## [0.7.1] — First real installations (OMI 0.7.2)
 
