@@ -80,7 +80,10 @@ setup() {
     unset OMS_COMPONENT_PATHS
     oms::registry::load
 
-    [ "${OMS_COMPONENT_IDS[*]}" = "umbriel niri hyprland desktop-base oms-shell engram om-status om-explorer om-doctor om-omakase" ]
+    # The catalog grows (apps/); what OMS always had must still be declared.
+    for id in umbriel niri hyprland desktop-base oms-terminal oms-shell engram om-status om-explorer om-doctor om-omakase sddm kitty firefox; do
+        oms::registry::has "$id" || { printf 'missing component: %s\n' "$id" >&2; return 1; }
+    done
     [ "${#OMS_COMPONENT_ERRORS[@]}" -eq 0 ]
     for id in umbriel niri hyprland; do
         [ "$(oms::registry::get "$id" available)" = "true" ]
