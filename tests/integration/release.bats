@@ -346,3 +346,29 @@ sign_with() {
     [[ "$output" == *"Could not get a verified release."* ]]
     [ "$(grep -c -F '== OM ECOSYSTEM ==' <<<"$output")" -eq 2 ]
 }
+
+@test "build: a protected key signs with its passphrase from the environment, never a prompt" {
+    local base="${BATS_TEST_TMPDIR}/protected" key
+    key="${base}/protected.key"
+    mkdir -p "$base"
+    om_release_project "$base" >/dev/null
+    openssl genpkey -algorithm ed25519 -aes-256-cbc -pass pass:correct-horse -out "$key" 2>/dev/null
+    openssl pkey -in "$key" -passin pass:correct-horse -pubout -out "${OM_TEST_PROJECT}/shared/keys/release.pub"
+    git -C "$OM_TEST_PROJECT" add --all
+    git -C "$OM_TEST_PROJECT" commit --quiet -m "protected release key"
+
+    # Without the passphrase it fails at once (no terminal to ask on).
+    run "${OM_TEST_PROJECT}/scripts/build.sh" --key "$key" --output "${base}/out" </dev/null
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"OM_RELEASE_KEY_PASSPHRASE"* ]]
+
+    OM_RELEASE_KEY_PASSPHRASE="wrong" run "${OM_TEST_PROJECT}/scripts/build.sh" --key "$key" --output "${base}/out" </dev/null
+    [ "$status" -eq 1 ]
+
+    OM_RELEASE_KEY_PASSPHRASE="correct-horse" run "${OM_TEST_PROJECT}/scripts/build.sh" --key "$key" --output "${base}/out" </dev/null
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Signed with the key of"* ]]
+    [ -s "${base}/out/release.conf.sig" ]
+    # The passphrase is never on a command line.
+    [[ "$output" != *"correct-horse"* ]]
+}
